@@ -104,22 +104,22 @@
                          @oncontextmenu="@(e => AbrirMenuCarpeta(e, carpeta))"
                          @oncontextmenu:preventDefault
                          @oncontextmenu:stopPropagation
-                         class="group relative flex cursor-pointer select-none flex-col justify-between rounded-ui border border-line bg-surface p-4 transition hover:border-accent-700/50 hover:bg-paper/50 hover:shadow-sm">
+                         class="group relative flex cursor-pointer select-none flex-col items-center justify-center gap-2 rounded-ui border border-line bg-surface p-4 transition hover:border-accent-700/50 hover:bg-paper/50 hover:shadow-sm">
                         
-                        <div class="flex items-start justify-between">
-                            <!-- Ícono carpeta -->
-                            <div class="flex h-10 w-10 items-center justify-center rounded-lg @(tieneDocs ? "bg-accent-700/10 text-accent-700" : "bg-paper text-ink-400") transition group-hover:scale-105">
-                                <UiIcon Name="folder" />
-                            </div>
-
-                            <!-- Contador -->
-                            <span class="font-numeric inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold @(tieneDocs ? "bg-accent-700/10 text-accent-700" : "bg-paper text-ink-500")">
+                        <!-- Ícono carpeta (protagonista) -->
+                        <div class="relative">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 24 24" fill="@(tieneDocs ? "#F59E0B" : "#9CA3AF")" class="@(tieneDocs ? "drop-shadow-md" : "") transition group-hover:scale-110">
+                                <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                <path d="M9 3a1 1 0 0 1 .608 .206l.1 .087l2.706 2.707h6.586a3 3 0 0 1 2.995 2.824l.005 .176v8a3 3 0 0 1 -2.824 2.995l-.176 .005h-14a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-11a3 3 0 0 1 2.824 -2.995l.176 -.005h4z" />
+                            </svg>
+                            <!-- Contador superpuesto -->
+                            <span class="font-numeric absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full h-6 w-6 text-xs font-bold @(tieneDocs ? "bg-amber-600 text-white" : "bg-gray-400 text-white")">
                                 @cantidad
                             </span>
                         </div>
 
-                        <div class="mt-4">
-                            <h3 class="truncate text-sm font-semibold text-ink-900 group-hover:text-accent-700" title="@carpeta.Nombre">
+                        <div class="mt-2 text-center">
+                            <h3 class="truncate text-base font-semibold text-ink-900 group-hover:text-accent-700" title="@carpeta.Nombre">
                                 @carpeta.Nombre
                             </h3>
                             <p class="mt-0.5 text-xs text-ink-500">
@@ -192,16 +192,27 @@
                             <!-- Metadatos del archivo -->
                             <div class="flex flex-1 flex-col justify-between p-3">
                                 <div>
-                                    <p class="line-clamp-2 text-xs font-semibold text-ink-900" title="@doc.Nombre">
+                                    <p class="line-clamp-2 text-sm font-semibold text-ink-900" title="@doc.Nombre">
                                         @doc.Nombre
                                     </p>
-                                    <p class="font-numeric mt-1 truncate text-[11px] text-ink-500" title="@(doc.NombreArchivo ?? doc.Ruta)">
+                                    <p class="font-numeric mt-1 truncate text-xs text-ink-500" title="@(doc.NombreArchivo ?? doc.Ruta)">
                                         @(doc.NombreArchivo ?? doc.Ruta)
                                     </p>
                                 </div>
                                 <div class="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2 text-[11px] text-ink-500">
                                     <span class="font-numeric">@doc.Fecha?.ToString("dd/MM/yyyy")</span>
                                     <span class="font-medium text-accent-700 opacity-0 transition group-hover:opacity-100">Abrir →</span>
+                                </div>
+                                <div class="mt-2 flex items-center justify-center gap-1">
+                                    <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Ver" @onclick="() => OnVer.InvokeAsync(doc.Id)" @onclick:stopPropagation>
+                                        <UiIcon Name="eye" Size="12" />
+                                    </button>
+                                    <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Descargar" @onclick="() => OnDescargar.InvokeAsync(doc.Id)" @onclick:stopPropagation>
+                                        <UiIcon Name="download" Size="12" />
+                                    </button>
+                                    <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Cambiar tipo" @onclick="() => OnCambiarTipo.InvokeAsync(doc)" @onclick:stopPropagation>
+                                        <UiIcon Name="swap-horizontal" Size="12" />
+                                    </button>
                                 </div>
                             </div>
                         </div>
