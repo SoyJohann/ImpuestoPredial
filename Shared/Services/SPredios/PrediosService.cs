@@ -1,6 +1,7 @@
 using Coactivos_Predial.Shared.AppDbContext;
 using Coactivos_Predial.Shared.Services.Document;
 using Coactivos_Predial.Shared.Services.Document.Interfaces;
+using Coactivos_Predial.Shared.Services.SAuditoria;
 using Coactivos_Predial.Shared.Services.SDatabase;
 using Coactivos_Predial.Shared.Services.UserAccesor;
 
@@ -14,6 +15,7 @@ public partial class PrediosService (
     ITenantConnectionFactory connFactory,
     TenantDbContext tenantDbContext,
     IUserContextService userContext,
-    IDocumentoStorageService storage) : IPrediosService
+    IDocumentoStorageService storage,
+    IAuditoriaService auditoria) : IPrediosService
 {
 }

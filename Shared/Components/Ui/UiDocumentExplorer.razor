@@ -3,6 +3,7 @@
 @using Coactivos_Predial.Shared.Services.Document
 @using Coactivos_Predial.Shared.Services.Document.Interfaces
 @using Coactivos_Predial.Shared.Services.SPDios.Responses
+@inject IJSRuntime JS
 
 <!-- Contenedor principal tipo Explorador -->
 <div class="relative flex min-h-[560px] flex-col rounded-ui border border-line bg-surface shadow-sm"
@@ -18,7 +19,7 @@
                     @onclick="CerrarCarpeta"
                     class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition @(CarpetaSeleccionadaId is null ? "bg-surface text-ink-900 shadow-xs" : "text-ink-500 hover:bg-surface hover:text-ink-900")">
                 <UiIcon Name="folder" />
-                <span>Expediente</span>
+                <span class="font-numeric">@(string.IsNullOrWhiteSpace(CodigoPredial) ? "Expediente" : CodigoPredial)</span>
             </button>
 
             @if (CarpetaActual is not null)
@@ -28,6 +29,10 @@
                     @CarpetaActual.Nombre
                 </span>
             }
+
+            <span class="ml-1 hidden text-xs text-ink-500 sm:inline">
+                @TotalDocumentos documento(s)
+            </span>
         </nav>
 
         <!-- Controles derechos -->
@@ -57,14 +62,25 @@
                 </button>
             </div>
 
-            <UiButton Variant="ghost" Size="sm" OnClick="OnActualizar" Title="Actualizar">
+            <UiButton Variant="ghost" Size="sm" OnClick="OnActualizar" Title="Actualizar" AriaLabel="Actualizar vista">
                 <UiIcon Name="refresh" />
             </UiButton>
 
-            <UiButton Variant="primary" Size="sm" OnClick="@(() => OnSubir.InvokeAsync(CarpetaSeleccionadaId))">
-                <UiIcon Name="upload" />
-                Subir PDF
-            </UiButton>
+            @if (OnExportar.HasDelegate)
+            {
+                <UiButton Variant="secondary" Size="sm" OnClick="OnExportar" Title="Exportar CSV" AriaLabel="Exportar documentos a CSV">
+                    <UiIcon Name="download" />
+                    <span class="hidden sm:inline">CSV</span>
+                </UiButton>
+            }
+
+            @if (OnSubir.HasDelegate)
+            {
+                <UiButton Variant="primary" Size="sm" OnClick="@(() => OnSubir.InvokeAsync(CarpetaSeleccionadaId))">
+                    <UiIcon Name="upload" />
+                    Subir PDF
+                </UiButton>
+            }
         </div>
     </div>
 
@@ -76,11 +92,14 @@
                 @seleccionados.Count @(seleccionados.Count == 1 ? "documento seleccionado" : "documentos seleccionados")
             </span>
             <div class="flex items-center gap-2">
-                <UiButton Variant="secondary" Size="sm" OnClick="OnCambiarTipoLote">
-                    <UiIcon Name="swap-horizontal" />
-                    Cambiar tipo
-                </UiButton>
-                <button type="button" @onclick="() => seleccionados.Clear()" class="px-2 py-1 text-ink-500 hover:text-ink-900">
+                @if (OnCambiarTipoLote.HasDelegate)
+                {
+                    <UiButton Variant="secondary" Size="sm" OnClick="OnCambiarTipoLote">
+                        <UiIcon Name="swap-horizontal" />
+                        Cambiar tipo
+                    </UiButton>
+                }
+                <button type="button" @onclick="LimpiarSeleccion" class="px-2 py-1 text-ink-500 hover:text-ink-900">
                     Deseleccionar
                 </button>
             </div>
@@ -106,6 +125,15 @@
                          @oncontextmenu:stopPropagation
                          class="group relative flex cursor-pointer select-none flex-col items-center justify-center gap-2 rounded-ui border border-line bg-surface p-4 transition hover:border-accent-700/50 hover:bg-paper/50 hover:shadow-sm">
                         
+                        <button type="button"
+                                class="absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded text-ink-500 opacity-0 transition hover:bg-paper hover:text-ink-900 focus:opacity-100 group-hover:opacity-100"
+                                aria-label="Acciones de la carpeta @carpeta.Nombre"
+                                title="Acciones"
+                                @onclick="e => AbrirMenuCarpeta(e, carpeta)"
+                                @onclick:stopPropagation>
+                            <UiIcon Name="more-horizontal" Size="16" />
+                        </button>
+
                         <!-- Ícono carpeta (protagonista) -->
                         <div class="relative">
                             <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 24 24" fill="@(tieneDocs ? "#F59E0B" : "#9CA3AF")" class="@(tieneDocs ? "drop-shadow-md" : "") transition group-hover:scale-110">
@@ -210,8 +238,11 @@
                                     <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Descargar" @onclick="() => OnDescargar.InvokeAsync(doc.Id)" @onclick:stopPropagation>
                                         <UiIcon Name="download" Size="12" />
                                     </button>
-                                    <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Cambiar tipo" @onclick="() => OnCambiarTipo.InvokeAsync(doc)" @onclick:stopPropagation>
+                                    <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Cambiar tipo" aria-label="Cambiar tipo del documento" @onclick="() => OnCambiarTipo.InvokeAsync(doc)" @onclick:stopPropagation>
                                         <UiIcon Name="swap-horizontal" Size="12" />
+                                    </button>
+                                    <button type="button" class="flex h-7 w-7 items-center justify-center rounded bg-surface/80 text-ink-700 hover:bg-accent-100" title="Más acciones" aria-label="Más acciones del documento" @onclick="e => AbrirMenuArchivo(e, doc)" @onclick:stopPropagation>
+                                        <UiIcon Name="more-horizontal" Size="12" />
                                     </button>
                                 </div>
                             </div>
@@ -262,30 +293,60 @@
 {
     <div class="fixed inset-0 z-40" @onclick="CerrarMenuContextual" @oncontextmenu="CerrarMenuContextual" @oncontextmenu:preventDefault></div>
 
-    <div style="left: @(menuX)px; top: @(menuY)px;"
-         class="fixed z-50 w-56 rounded-ui border border-line bg-surface py-1.5 text-xs shadow-lg">
+    <div role="menu"
+         tabindex="-1"
+         @ref="menuElement"
+         @onkeydown="OnMenuKeyDown"
+         style="left: min(@(menuX)px, calc(100vw - 252px)); top: min(@(menuY)px, calc(100vh - 340px));"
+         class="fixed z-50 max-h-[calc(100vh-24px)] w-60 overflow-y-auto rounded-ui border border-line bg-surface py-1.5 text-xs shadow-lg focus:outline-none">
 
         @if (archivoContexto is not null)
         {
             <div class="border-b border-line px-3 py-1.5">
                 <p class="truncate font-semibold text-ink-900">@archivoContexto.Nombre</p>
+                <p class="font-numeric truncate text-[11px] text-ink-500">@(archivoContexto.NombreArchivo ?? archivoContexto.Ruta ?? "Sin nombre de archivo")</p>
             </div>
-            <button type="button" @onclick="@(() => EjecutarAccion(() => OnVer.InvokeAsync(archivoContexto.Id)))"
+            <button type="button" role="menuitem"
+                    @onclick="@(() => EjecutarAccion(() => OnVer.InvokeAsync(archivoContexto.Id)))"
                     class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
                 <UiIcon Name="file-text" /> Ver documento
             </button>
-            <a href="/api/documentos/@archivoContexto.Id/descargar" @onclick="CerrarMenuContextual"
-               class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
-                <UiIcon Name="download" /> Descargar PDF
-            </a>
-            <button type="button" @onclick="@(() => EjecutarAccion(() => OnCambiarTipo.InvokeAsync(archivoContexto)))"
+            <button type="button" role="menuitem"
+                    @onclick="@(() => EjecutarAccion(() => OnDescargar.InvokeAsync(archivoContexto.Id)))"
                     class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
-                <UiIcon Name="swap-horizontal" /> Cambiar tipo / carpeta
+                <UiIcon Name="download" /> Descargar
             </button>
+            <button type="button" role="menuitem"
+                    @onclick="CopiarNombreArchivo"
+                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
+                <UiIcon Name="clipboard-list" /> Copiar nombre de archivo
+            </button>
+            <button type="button" role="menuitem"
+                    aria-expanded="@(submenuTipos ? "true" : "false")"
+                    @onclick="() => submenuTipos = !submenuTipos"
+                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
+                <UiIcon Name="swap-horizontal" />
+                <span class="flex-1">Cambiar tipo</span>
+                <UiIcon Name="chevron-down" Size="12" Class="@(submenuTipos ? "rotate-180" : string.Empty)" />
+            </button>
+            @if (submenuTipos)
+            {
+                <div class="border-y border-line bg-paper/60 py-1">
+                    @foreach (var tipo in Tipos.Where(t => t.Id != archivoContexto.TipoDocumentoId))
+                    {
+                        <button type="button" role="menuitem"
+                                @onclick="@(() => CambiarTipoDesdeMenu(tipo.Id))"
+                                class="flex w-full items-center gap-2 px-5 py-1.5 text-left text-ink-700 hover:bg-surface">
+                            <UiIcon Name="folder" Size="12" /> @tipo.Nombre
+                        </button>
+                    }
+                </div>
+            }
             <AuthorizeView Roles="2">
                 <Authorized>
                     <div class="my-1 border-t border-line"></div>
-                    <button type="button" @onclick="@(() => EjecutarAccion(() => OnEliminar.InvokeAsync(archivoContexto)))"
+                    <button type="button" role="menuitem"
+                            @onclick="@(() => EjecutarAccion(() => OnEliminar.InvokeAsync(archivoContexto)))"
                             class="flex w-full items-center gap-2 px-3 py-2 text-left font-medium text-danger-600 hover:bg-danger-600/5">
                         <UiIcon Name="trash" /> Eliminar documento
                     </button>
@@ -297,61 +358,97 @@
             <div class="border-b border-line px-3 py-1.5">
                 <p class="truncate font-semibold text-ink-900">@carpetaContexto.Nombre</p>
             </div>
-            <button type="button" @onclick="@(() => EjecutarAccion(() => EntrarACarpeta(carpetaContexto.Id)))"
+            <button type="button" role="menuitem"
+                    @onclick="@(() => EjecutarAccion(() => EntrarACarpeta(carpetaContexto.Id)))"
                     class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
                 <UiIcon Name="folder-open" /> Abrir carpeta
             </button>
-            <button type="button" @onclick="@(() => EjecutarAccion(() => OnSubir.InvokeAsync(carpetaContexto.Id)))"
+            @if (OnSubir.HasDelegate)
+            {
+                <button type="button" role="menuitem"
+                        @onclick="@(() => EjecutarAccion(() => OnSubir.InvokeAsync(carpetaContexto.Id)))"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
+                    <UiIcon Name="upload" /> Subir PDF aquí
+                </button>
+            }
+            @if (OnDescargarCarpeta.HasDelegate)
+            {
+                <button type="button" role="menuitem"
+                        @onclick="@(() => EjecutarAccion(() => OnDescargarCarpeta.InvokeAsync(carpetaContexto.Id)))"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
+                    <UiIcon Name="download" /> Descargar carpeta (.zip)
+                </button>
+            }
+            <button type="button" role="menuitem"
+                    @onclick="@(() => EjecutarAccion(() => OnActualizar.InvokeAsync()))"
                     class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
-                <UiIcon Name="upload" /> Subir PDF aquí
-            </button>
-            <button type="button" @onclick="@(() => EjecutarAccion(() => OnDescargarCarpeta.InvokeAsync(carpetaContexto.Id)))"
-                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
-                <UiIcon Name="download" /> Descargar carpeta (.zip)
+                <UiIcon Name="refresh" /> Actualizar
             </button>
         }
         else
         {
-            <button type="button" @onclick="@(() => EjecutarAccion(() => OnSubir.InvokeAsync(CarpetaSeleccionadaId)))"
+            @if (OnSubir.HasDelegate)
+            {
+                <button type="button" role="menuitem"
+                        @onclick="@(() => EjecutarAccion(() => OnSubir.InvokeAsync(CarpetaSeleccionadaId)))"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
+                    <UiIcon Name="upload" /> Subir PDF aquí
+                </button>
+            }
+            <button type="button" role="menuitem"
+                    @onclick="@(() => EjecutarAccion(() => OnActualizar.InvokeAsync()))"
                     class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
-                <UiIcon Name="upload" /> Subir nuevo PDF
-            </button>
-            <button type="button" @onclick="@(() => EjecutarAccion(() => OnActualizar.InvokeAsync()))"
-                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-700 hover:bg-paper">
-                <UiIcon Name="refresh" /> Actualizar vista
+                <UiIcon Name="refresh" /> Actualizar
             </button>
         }
     </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(avisoLocal))
+{
+    <UiToast Visible="true" Message="@avisoLocal" Variant="ok" OnClose="() => avisoLocal = null" />
 }
 
 @code {
     [Parameter] public IEnumerable<DocumentoDto>? Documentos { get; set; }
     [Parameter] public IEnumerable<TipoDocumentoDto> Tipos { get; set; } = Enumerable.Empty<TipoDocumentoDto>();
     [Parameter] public int? CarpetaSeleccionadaId { get; set; }
+    [Parameter] public string? CodigoPredial { get; set; }
 
     [Parameter] public EventCallback<int> OnOpenCarpeta { get; set; }
     [Parameter] public EventCallback OnCerrarCarpeta { get; set; }
     [Parameter] public EventCallback<int> OnVer { get; set; }
     [Parameter] public EventCallback<int> OnDescargar { get; set; }
     [Parameter] public EventCallback<DocumentoDto> OnCambiarTipo { get; set; }
+    [Parameter] public EventCallback<(DocumentoDto Documento, int TipoId)> OnCambiarTipoDirecto { get; set; }
     [Parameter] public EventCallback OnCambiarTipoLote { get; set; }
     [Parameter] public EventCallback<DocumentoDto> OnEliminar { get; set; }
     [Parameter] public EventCallback<int?> OnSubir { get; set; }
     [Parameter] public EventCallback<int> OnDescargarCarpeta { get; set; }
     [Parameter] public EventCallback OnActualizar { get; set; }
+    [Parameter] public EventCallback OnExportar { get; set; }
+    [Parameter] public EventCallback<IReadOnlyCollection<int>> OnSeleccionCambiada { get; set; }
 
     private string busquedaLocal = string.Empty;
     private bool vistaGrid = true;
     private HashSet<int> seleccionados = new();
+    private int? ultimaCarpeta;
 
     // Estado del menú contextual
     private bool menuVisible;
     private double menuX;
     private double menuY;
+    private bool submenuTipos;
+    private bool enfocarMenu;
+    private ElementReference menuElement;
     private DocumentoDto? archivoContexto;
     private TipoDocumentoDto? carpetaContexto;
 
+    private string? avisoLocal;
+
     private TipoDocumentoDto? CarpetaActual => Tipos.FirstOrDefault(t => t.Id == CarpetaSeleccionadaId);
+
+    private int TotalDocumentos => Documentos?.Count() ?? 0;
 
     private IEnumerable<TipoDocumentoDto> CarpetasFiltradas =>
         string.IsNullOrWhiteSpace(busquedaLocal)
@@ -373,10 +470,44 @@
         }
     }
 
+    protected override void OnParametersSet()
+    {
+        if (ultimaCarpeta != CarpetaSeleccionadaId)
+        {
+            ultimaCarpeta = CarpetaSeleccionadaId;
+            seleccionados.Clear();
+        }
+
+        var vigentes = Documentos?.Select(d => d.Id).ToHashSet() ?? [];
+        var antes = seleccionados.Count;
+        seleccionados.IntersectWith(vigentes);
+        if (seleccionados.Count != antes)
+        {
+            _ = NotificarSeleccionAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (menuVisible && enfocarMenu)
+        {
+            enfocarMenu = false;
+            try
+            {
+                await menuElement.FocusAsync();
+            }
+            catch (Exception)
+            {
+                // El elemento pudo desaparecer por un cierre inmediato del menú.
+            }
+        }
+    }
+
     private async Task EntrarACarpeta(int id)
     {
         busquedaLocal = string.Empty;
         seleccionados.Clear();
+        await NotificarSeleccionAsync();
         await OnOpenCarpeta.InvokeAsync(id);
     }
 
@@ -384,14 +515,29 @@
     {
         busquedaLocal = string.Empty;
         seleccionados.Clear();
+        await NotificarSeleccionAsync();
         await OnCerrarCarpeta.InvokeAsync();
     }
 
-    private void ToggleSeleccion(int docId)
+    private async Task ToggleSeleccion(int docId)
     {
         if (!seleccionados.Add(docId))
             seleccionados.Remove(docId);
+
+        await NotificarSeleccionAsync();
     }
+
+    /// <summary>Permite a la página limpiar la selección después de una acción masiva.</summary>
+    public void LimpiarSeleccion()
+    {
+        seleccionados.Clear();
+        _ = NotificarSeleccionAsync();
+    }
+
+    private Task NotificarSeleccionAsync() =>
+        OnSeleccionCambiada.HasDelegate
+            ? OnSeleccionCambiada.InvokeAsync(seleccionados.ToArray())
+            : Task.CompletedTask;
 
     private void AbrirMenuArchivo(MouseEventArgs e, DocumentoDto doc)
     {
@@ -416,27 +562,85 @@
 
     private void PosicionarMenu(MouseEventArgs e)
     {
-        // Ajuste simple para evitar que se salga por el borde derecho/inferior
         menuX = Math.Max(12, e.ClientX);
         menuY = Math.Max(12, e.ClientY);
+        submenuTipos = false;
         menuVisible = true;
+        enfocarMenu = true;
     }
 
     private void CerrarMenuContextual()
     {
         menuVisible = false;
+        submenuTipos = false;
         archivoContexto = null;
         carpetaContexto = null;
     }
 
+    private void OnMenuKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CerrarMenuContextual();
+        }
+    }
+
+    private async Task CopiarNombreArchivo()
+    {
+        var nombre = archivoContexto?.NombreArchivo
+            ?? (string.IsNullOrWhiteSpace(archivoContexto?.Ruta) ? null : Path.GetFileName(archivoContexto.Ruta))
+            ?? archivoContexto?.Nombre;
+
+        CerrarMenuContextual();
+
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            await MostrarAvisoAsync("El documento no tiene nombre de archivo.");
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", nombre);
+            await MostrarAvisoAsync("Nombre de archivo copiado.");
+        }
+        catch (Exception)
+        {
+            await MostrarAvisoAsync("No fue posible copiar el nombre. Verifique los permisos del navegador.");
+        }
+    }
+
+    private Task CambiarTipoDesdeMenu(int tipoId)
+    {
+        var archivo = archivoContexto;
+        CerrarMenuContextual();
+
+        return archivo is null
+            ? Task.CompletedTask
+            : OnCambiarTipoDirecto.InvokeAsync((archivo, tipoId));
+    }
+
     private async Task EjecutarAccion(Func<Task> accion)
     {
-        // Capturar los valores antes de cerrar el menú
+        // Capturar los valores antes de cerrar el menú.
         var archivo = archivoContexto;
         var carpeta = carpetaContexto;
         CerrarMenuContextual();
         archivoContexto = archivo;
         carpetaContexto = carpeta;
         await accion();
+    }
+
+    private async Task MostrarAvisoAsync(string mensaje)
+    {
+        avisoLocal = mensaje;
+        StateHasChanged();
+
+        await Task.Delay(3500);
+        if (avisoLocal == mensaje)
+        {
+            avisoLocal = null;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 }

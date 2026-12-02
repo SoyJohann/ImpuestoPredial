@@ -138,6 +138,16 @@
                                 <span>Usuarios</span>
                             </NavLink>
                         </li>
+                        <AuthorizeView Roles="2">
+                            <Authorized>
+                                <li>
+                                    <NavLink class="@NavItemClass" ActiveClass="@NavActiveClass" href="/Auditoria" @onclick="CloseSidebar">
+                                        <UiIcon Name="clipboard-list" Size="16" Class="text-white/40" />
+                                        <span>Auditoría</span>
+                                    </NavLink>
+                                </li>
+                            </Authorized>
+                        </AuthorizeView>
                     </ul>
                 </nav>
 

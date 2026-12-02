@@ -4,6 +4,7 @@ using Coactivos_Predial.Shared.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Coactivos_Predial.Shared.Services.SLogin;
 
@@ -14,15 +15,31 @@ public partial class LoginService
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(pass))
             return Result.Fail("Ingrese el usuario y la clave.", ResultErrorType.Validation);
 
+        var usuarioNormalizado = username.Trim().ToLowerInvariant();
+        var claveIntentos = ClaveIntentos(usuarioNormalizado);
+
+        if (cache.TryGetValue(claveIntentos, out int intentos) && intentos >= MaxIntentosFallidos)
+        {
+            logger.LogWarning("Ingreso bloqueado temporalmente para el usuario {Usuario}.", usuarioNormalizado);
+            return Result.Fail(
+                "Demasiados intentos fallidos. Espere unos minutos antes de volver a intentar.",
+                ResultErrorType.Unauthorized);
+        }
+
         try
         {
             Usuarios? user = await masterContext.usuarios
                 .AsNoTracking()
                 .FirstOrDefaultAsync(account =>
-                    account.Login == username.Trim().ToLowerInvariant() && account.Habilitado);
+                    account.Login == usuarioNormalizado && account.Habilitado);
 
             if (user is null || !ValidatePasswordHash(pass, user.Clave))
+            {
+                RegistrarIntentoFallido(claveIntentos);
                 return Result.Fail("Usuario o clave incorrectos.", ResultErrorType.Unauthorized);
+            }
+
+            cache.Remove(claveIntentos);
 
             var claims = new List<Claim>
             {
@@ -35,8 +52,8 @@ public partial class LoginService
             var authProperties = new AuthenticationProperties
             {
                 AllowRefresh = true,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(10),
-                IsPersistent = true
+                // Sin ExpiresUtc: manda la expiración deslizante configurada en la cookie.
+                IsPersistent = false
             };
 
             await httpContext.HttpContext!.SignInAsync(
@@ -50,5 +67,17 @@ public partial class LoginService
             logger.LogError(exception, "Ocurrió un error al validar el acceso del usuario.");
             return Result.Fail("No fue posible validar el acceso en este momento. Intente de nuevo más tarde.");
         }
+    }
+
+    private string ClaveIntentos(string usuario)
+    {
+        var ip = httpContext.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "sin-ip";
+        return $"ingreso-fallido:{usuario}:{ip}";
+    }
+
+    private void RegistrarIntentoFallido(string clave)
+    {
+        var actuales = cache.TryGetValue(clave, out int valor) ? valor : 0;
+        cache.Set(clave, actuales + 1, VentanaBloqueo);
     }
 }

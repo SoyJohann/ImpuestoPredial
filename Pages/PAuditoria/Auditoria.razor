@@ -1,0 +1,223 @@
+@page "/Auditoria"
+@using Coactivos_Predial.Shared.Components.Ui
+@using Coactivos_Predial.Shared.Services.SAuditoria
+@attribute [Authorize(Roles = "2")]
+@rendermode InteractiveServer
+@inject IAuditoriaService Bitacora
+
+<PageTitle>Auditoría</PageTitle>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <h1 class="text-[22px] font-semibold leading-7 text-ink-900">Auditoría</h1>
+        <p class="mt-1 text-sm text-ink-500">Registro de las acciones realizadas sobre los documentos y datos del municipio.</p>
+    </div>
+    <UiButton Variant="secondary" OnClick="CargarAsync">
+        <UiIcon Name="refresh" Size="14" />
+        Actualizar
+    </UiButton>
+</div>
+
+<UiPanel Class="mt-4" Title="Filtros" BodyClass="p-4">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <UiField Label="Desde" For="aud-desde">
+            <UiInput Id="aud-desde" Type="date" @bind-Value="desdeTexto" />
+        </UiField>
+        <UiField Label="Hasta" For="aud-hasta">
+            <UiInput Id="aud-hasta" Type="date" @bind-Value="hastaTexto" />
+        </UiField>
+        <UiField Label="Acción" For="aud-accion">
+            <UiSelect Id="aud-accion" @bind-Value="accion" Placeholder="Todas">
+                @foreach (var item in Acciones)
+                {
+                    <option value="@item">@item</option>
+                }
+            </UiSelect>
+        </UiField>
+        <UiField Label="Entidad" For="aud-entidad">
+            <UiSelect Id="aud-entidad" @bind-Value="entidad" Placeholder="Todas">
+                @foreach (var item in Entidades)
+                {
+                    <option value="@item">@item</option>
+                }
+            </UiSelect>
+        </UiField>
+        <UiField Label="Buscar" For="aud-texto" Help="Usuario, detalle o identificador.">
+            <UiInput Id="aud-texto" @bind-Value="texto" Placeholder="Ej. 000100010002000" />
+        </UiField>
+    </div>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+        <UiButton OnClick="AplicarFiltros">
+            <UiIcon Name="search" Size="14" />
+            Filtrar
+        </UiButton>
+        <UiButton Variant="ghost" OnClick="LimpiarFiltros">Limpiar</UiButton>
+    </div>
+</UiPanel>
+
+@if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="mt-4 rounded-ui border border-danger-600/20 bg-danger-600/5 px-4 py-2.5 text-sm text-danger-600" role="alert">
+        @error
+    </div>
+}
+
+<UiPanel Class="mt-4" Title="Eventos" Subtitle="@(total == 0 ? "Sin registros" : $"{total:N0} evento(s)")" BodyClass="p-0">
+    @if (cargando)
+    {
+        <div class="p-4"><UiLoading Text="Cargando bitácora…" /></div>
+    }
+    else if (eventos.Count == 0)
+    {
+        <UiEmpty Icon="clipboard-list"
+                 Title="Sin eventos"
+                 Message="No hay acciones registradas para los filtros seleccionados." />
+    }
+    else
+    {
+        <UiTable Bordered="false">
+            <Header>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Usuario</th>
+                    <th scope="col">Acción</th>
+                    <th scope="col">Entidad</th>
+                    <th scope="col">Detalle</th>
+                    <th scope="col">IP</th>
+                </tr>
+            </Header>
+            <ChildContent>
+                @foreach (var evento in eventos)
+                {
+                    <tr>
+                        <td class="font-numeric whitespace-nowrap text-ink-700">@FechaLocal(evento.Fecha)</td>
+                        <td class="max-w-[180px] truncate" title="@evento.Usuario">@(evento.Usuario ?? "Sistema")</td>
+                        <td><UiBadge Variant="@VarianteAccion(evento.Accion)">@evento.Accion</UiBadge></td>
+                        <td class="whitespace-nowrap">@evento.Entidad</td>
+                        <td class="max-w-[420px]">
+                            <span class="block truncate" title="@evento.Detalle">@(evento.Detalle ?? "—")</span>
+                            @if (!string.IsNullOrWhiteSpace(evento.EntidadId))
+                            {
+                                <span class="font-numeric block text-xs text-ink-500">Id. @evento.EntidadId</span>
+                            }
+                        </td>
+                        <td class="font-numeric whitespace-nowrap text-xs text-ink-500">@(evento.Ip ?? "—")</td>
+                    </tr>
+                }
+            </ChildContent>
+        </UiTable>
+
+        <div class="border-t border-line px-4 py-3">
+            <UiPager Page="pagina" PageSize="tamano" TotalItems="total" OnPageChanged="CambiarPagina" />
+        </div>
+    }
+</UiPanel>
+
+@code {
+    private static readonly string[] Acciones =
+        ["Consultar", "Crear", "Ver", "Descargar", "Exportar", "Eliminar", "Reclasificar"];
+
+    private static readonly string[] Entidades =
+        ["Documento", "Predio", "Contribuyente", "Usuario", "Parametro"];
+
+    private List<EventoAuditoriaDto> eventos = [];
+    private int total;
+    private int pagina = 1;
+    private const int tamano = 25;
+    private bool cargando = true;
+    private string? error;
+
+    private string accion = string.Empty;
+    private string entidad = string.Empty;
+    private string texto = string.Empty;
+    private string desdeTexto = string.Empty;
+    private string hastaTexto = string.Empty;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private Task AplicarFiltros()
+    {
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task LimpiarFiltros()
+    {
+        accion = string.Empty;
+        entidad = string.Empty;
+        texto = string.Empty;
+        desdeTexto = string.Empty;
+        hastaTexto = string.Empty;
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task CambiarPagina(int nueva)
+    {
+        pagina = nueva;
+        return CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var filtro = new AuditoriaFiltro(
+                string.IsNullOrWhiteSpace(accion) ? null : accion,
+                string.IsNullOrWhiteSpace(entidad) ? null : entidad,
+                string.IsNullOrWhiteSpace(texto) ? null : texto.Trim(),
+                ParseFecha(desdeTexto),
+                ParseFecha(hastaTexto),
+                pagina,
+                tamano);
+
+            var resultado = await Bitacora.ConsultarAsync(filtro);
+            if (resultado.IsSuccess && resultado.Value is { } data)
+            {
+                eventos = data.Eventos.ToList();
+                total = data.Total;
+            }
+            else
+            {
+                eventos = [];
+                total = 0;
+                error = resultado.Error ?? "No fue posible consultar la bitácora.";
+            }
+        }
+        finally
+        {
+            cargando = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static DateTime? ParseFecha(string valor) =>
+        DateTime.TryParse(valor, out var fecha) ? fecha : null;
+
+    private static string FechaLocal(DateTime utc)
+    {
+        try
+        {
+            var zona = TimeZoneInfo.FindSystemTimeZoneById("America/Bogota");
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zona)
+                .ToString("dd/MM/yyyy HH:mm");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return utc.AddHours(-5).ToString("dd/MM/yyyy HH:mm");
+        }
+    }
+
+    private static string VarianteAccion(string accion) => accion switch
+    {
+        "Eliminar" => "danger",
+        "Reclasificar" => "warn",
+        "Crear" => "ok",
+        "Descargar" or "Ver" => "accent",
+        _ => "neutral"
+    };
+}

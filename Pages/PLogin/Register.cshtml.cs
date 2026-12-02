@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Coactivos_Predial.Models;
@@ -8,6 +9,7 @@ namespace Coactivos_Predial.Pages.PLogin
 {
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     [IgnoreAntiforgeryToken]
+    [Authorize(Roles = "2")]
     public class RegisterModel : PageModel
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
@@ -37,7 +39,7 @@ namespace Coactivos_Predial.Pages.PLogin
         {
             if (_httpContextAccessor.HttpContext.User.Identity.IsAuthenticated)
             {
-                return Redirect("/");
+                return Redirect("/Inicio");
             }
             return Page();
         }

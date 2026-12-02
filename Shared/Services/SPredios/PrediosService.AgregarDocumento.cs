@@ -64,6 +64,12 @@ public partial class PrediosService
 
                 await tenantDbContext.Documentos!.AddAsync(documento);
                 await tenantDbContext.SaveChangesAsync();
+
+                await auditoria.RegistrarAsync(
+                    "Crear",
+                    "Documento",
+                    documento.Id,
+                    $"{documento.Nombre} ({tipo.Nombre})");
             }
             catch
             {

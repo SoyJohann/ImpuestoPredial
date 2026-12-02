@@ -13,6 +13,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbCont
     public DbSet<Importados> Importados => Set<Importados>();
     public DbSet<Documentos> Documentos => Set<Documentos>();
     public DbSet<DocumentoTipoHistorial> DocumentoTipoHistorial => Set<DocumentoTipoHistorial>();
+    public DbSet<EventoAuditoria> EventosAuditoria => Set<EventoAuditoria>();
     public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
     public DbSet<Procesos> Procesos => Set<Procesos>();
     public DbSet<Contribuyente> Contribuyentes => Set<Contribuyente>();
@@ -90,6 +91,17 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbCont
             .Property(h => h.Fecha)
             .HasColumnType("timestamp with time zone");
 
+        modelBuilder.Entity<EventoAuditoria>(entity =>
+        {
+            entity.Property(e => e.Fecha)
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("now()");
+
+            entity.HasIndex(e => e.Fecha);
+            entity.HasIndex(e => new { e.Entidad, e.EntidadId });
+            entity.HasIndex(e => e.Accion);
+        });
+
         modelBuilder.Entity<Contribuyente>()
             .HasOne(c => c.Propietario)
             .WithMany(p => p.Contribuyentes)
@@ -119,7 +131,10 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbCont
                          && property.Name != nameof(Coactivos_Predial.Shared.Models.Documentos.EliminadoEn)
                          && !(entityType.ClrType == typeof(Coactivos_Predial.Shared.Models.DocumentoTipoHistorial)
                               && property.Name ==
-                              nameof(Coactivos_Predial.Shared.Models.DocumentoTipoHistorial.Fecha))))
+                              nameof(Coactivos_Predial.Shared.Models.DocumentoTipoHistorial.Fecha))
+                         && !(entityType.ClrType == typeof(Coactivos_Predial.Shared.Models.EventoAuditoria)
+                              && property.Name ==
+                              nameof(Coactivos_Predial.Shared.Models.EventoAuditoria.Fecha))))
             {
                 property.SetColumnType("date");
             }

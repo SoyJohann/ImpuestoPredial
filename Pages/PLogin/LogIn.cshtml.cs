@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Coactivos_Predial.Shared.Services.SLogin;
@@ -7,6 +8,7 @@ namespace Coactivos_Predial.Pages.PLogin
 {
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     [IgnoreAntiforgeryToken]
+    [AllowAnonymous]
     public class LogInModel : PageModel
     {
         private readonly ILoginService _loginService;

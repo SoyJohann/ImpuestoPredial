@@ -24,6 +24,15 @@ public partial class Consultacontribuyente
     private bool mostrarModalBusqueda;
     private string? errorBusqueda;
 
+    // Selección múltiple, avisos y acciones masivas.
+    private UiDocumentExplorer? explorador;
+    private IReadOnlyCollection<int> documentosSeleccionados = [];
+    private bool mostrarModalCambiarTipoLote;
+    private string tipoSeleccionadoParaLote = string.Empty;
+    private bool procesandoLote;
+    private string? aviso;
+    private string? avisoError;
+
     private IEnumerable<DocumentoDto> DocumentosFiltrados
     {
         get
@@ -156,8 +165,37 @@ public partial class Consultacontribuyente
 
     private async Task DescargarCarpeta(int carpetaId)
     {
-        await JSRuntime.InvokeVoidAsync("alert", "Descarga de carpeta no implementada aún.");
+        if (Seleccionado is not { } contribuyente)
+        {
+            return;
+        }
+
+        var url = $"/api/documentos/carpeta/{carpetaId}/zip?contribuyenteId={contribuyente.Id}&modulo={(int)Modulo.IndustriaComercio}";
+        await JSRuntime.InvokeVoidAsync("open", url, "_blank");
     }
+
+    private async Task ExportarDocumentos()
+    {
+        if (Seleccionado is not { } contribuyente)
+        {
+            return;
+        }
+
+        var url = $"/api/exportar/documentos?contribuyenteId={contribuyente.Id}&modulo={(int)Modulo.IndustriaComercio}";
+        await JSRuntime.InvokeVoidAsync("open", url, "_blank");
+    }
+
+    private void ActualizarSeleccion(IReadOnlyCollection<int> ids) => documentosSeleccionados = ids;
+
+    private void MostrarError(string mensaje)
+    {
+        avisoError = mensaje;
+        StateHasChanged();
+    }
+
+    private void CerrarAviso() => aviso = null;
+
+    private void CerrarAvisoError() => avisoError = null;
 
     private void AbrirCarpeta(int tipoId)
     {
@@ -189,7 +227,7 @@ public partial class Consultacontribuyente
         var links = await DocumentoLinkService.GetLinksAsync(documentId);
         if (links is null)
         {
-            await JSRuntime.InvokeVoidAsync("alert", "No se pudo validar el acceso al documento.");
+            MostrarError("No fue posible validar el acceso al documento.");
             return;
         }
 
@@ -218,14 +256,14 @@ public partial class Consultacontribuyente
         if (documentoParaCambiar is null) return;
         if (!int.TryParse(tipoSeleccionadoParaCambiar, out var tipoId) || tipoId <= 0)
         {
-            await JSRuntime.InvokeVoidAsync("alert", "Seleccione un tipo válido.");
+            MostrarError("Seleccione un tipo de documento válido.");
             return;
         }
 
         var resultado = await sDocumentosService.CambiarTipoAsync(documentoParaCambiar.Id, tipoId);
         if (resultado.IsSuccess)
         {
-            await JSRuntime.InvokeVoidAsync("alert", "Tipo actualizado correctamente");
+            aviso = "Tipo documental actualizado correctamente.";
             if (Seleccionado is { } contribuyente)
             {
                 var docs = await contribuyentesService.GetDocumentos(contribuyente.Id);
@@ -234,7 +272,7 @@ public partial class Consultacontribuyente
         }
         else
         {
-            await JSRuntime.InvokeVoidAsync("alert", resultado.Error ?? "Error al cambiar tipo");
+            MostrarError(resultado.Error ?? "No fue posible cambiar el tipo documental.");
         }
 
         mostrarModalCambiarTipo = false;
@@ -247,38 +285,86 @@ public partial class Consultacontribuyente
         documentoParaCambiar = null;
     }
 
-    private async Task CambiarTipoIndividual(DocumentoDto doc)
+    private Task CambiarTipoIndividual(DocumentoDto doc)
     {
         AbrirCambiarTipo(doc);
+        return Task.CompletedTask;
     }
 
-    private async Task CambiarTipoLote()
+    private Task CambiarTipoLote()
     {
-        var ids = new List<int>();
-        // TODO: Implementar selección múltiple con checkboxes
-        if (ids.Count == 0)
+        if (documentosSeleccionados.Count == 0)
         {
-            await JSRuntime.InvokeVoidAsync("alert", "Seleccione al menos un documento.");
+            MostrarError("Seleccione al menos un documento para reclasificar.");
+            return Task.CompletedTask;
+        }
+
+        tipoSeleccionadoParaLote = TiposDocumento.FirstOrDefault()?.Id.ToString() ?? string.Empty;
+        mostrarModalCambiarTipoLote = true;
+        return Task.CompletedTask;
+    }
+
+    private void CancelarCambiarTipoLote()
+    {
+        mostrarModalCambiarTipoLote = false;
+        tipoSeleccionadoParaLote = string.Empty;
+    }
+
+    private async Task ConfirmarCambiarTipoLote()
+    {
+        if (!int.TryParse(tipoSeleccionadoParaLote, out var tipoId) || tipoId <= 0)
+        {
+            MostrarError("Seleccione un tipo de documento válido.");
             return;
         }
 
-        var tipoId = await JSRuntime.InvokeAsync<int>("prompt", "Ingrese el ID del nuevo tipo para el lote:");
-        if (tipoId > 0)
+        var ids = documentosSeleccionados.ToArray();
+        if (ids.Length == 0)
+        {
+            MostrarError("Seleccione al menos un documento para reclasificar.");
+            return;
+        }
+
+        procesandoLote = true;
+        try
         {
             var resultado = await sDocumentosService.CambiarTipoMasivoAsync(ids, tipoId);
             if (resultado.IsSuccess)
             {
-                await JSRuntime.InvokeVoidAsync("alert", "Tipos actualizados correctamente");
+                aviso = $"Se reclasificaron {ids.Length} documento(s) correctamente.";
+                mostrarModalCambiarTipoLote = false;
+                explorador?.LimpiarSeleccion();
                 if (Seleccionado is { } contribuyente)
                 {
-                    var docs = await contribuyentesService.GetDocumentos(contribuyente.Id);
-DocumentosDto = docs.Value ?? new List<DocumentoDto>();
+                    await CargarDocumentosAsync(contribuyente.Id);
                 }
             }
             else
             {
-                await JSRuntime.InvokeVoidAsync("alert", resultado.Error ?? "Error al cambiar tipos");
+                MostrarError(resultado.Error ?? "No fue posible reclasificar los documentos.");
             }
+        }
+        finally
+        {
+            procesandoLote = false;
+        }
+    }
+
+    /// <summary>Reclasifica un documento desde el submenú del explorador.</summary>
+    private async Task CambiarTipoDirecto((DocumentoDto Documento, int TipoId) cambio)
+    {
+        var resultado = await sDocumentosService.CambiarTipoAsync(cambio.Documento.Id, cambio.TipoId);
+        if (resultado.IsSuccess)
+        {
+            aviso = "Tipo documental actualizado correctamente.";
+            if (Seleccionado is { } contribuyente)
+            {
+                await CargarDocumentosAsync(contribuyente.Id);
+            }
+        }
+        else
+        {
+            MostrarError(resultado.Error ?? "No fue posible cambiar el tipo documental.");
         }
     }
 

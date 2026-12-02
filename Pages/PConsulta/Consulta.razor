@@ -203,18 +203,23 @@ else if (!busquedaRealizada)
 
         <!-- COLUMNA DERECHA: Explorador de Archivos en Grid -->
         <div class="min-w-0">
-            <UiDocumentExplorer Documentos="DocumentosDto"
+            <UiDocumentExplorer @ref="explorador"
+                                Documentos="DocumentosDto"
                                 Tipos="TiposDocumento"
+                                CodigoPredial="@predio.Codigo"
                                 CarpetaSeleccionadaId="carpetaSeleccionada"
                                 OnOpenCarpeta="AbrirCarpeta"
                                 OnCerrarCarpeta="CerrarCarpeta"
                                 OnVer="AbrirPdf"
                                 OnDescargar="DescargarPdf"
                                 OnCambiarTipo="async doc => await CambiarTipoIndividual(doc)"
+                                OnCambiarTipoDirecto="CambiarTipoDirecto"
                                 OnCambiarTipoLote="CambiarTipoLote"
+                                OnSeleccionCambiada="ActualizarSeleccion"
                                 OnEliminar="PermisoEliminar"
                                 OnSubir="tipoId => AbrirModalSubir(tipoId)"
                                 OnDescargarCarpeta="DescargarCarpeta"
+                                OnExportar="ExportarDocumentos"
                                 OnActualizar="ActualizarDocumentos" />
         </div>
     </div>
@@ -260,6 +265,37 @@ else if (!busquedaRealizada)
           Subtitle="Seleccione el predio que desea consultar."
           Size="lg">
     <Busqueda OnSeleccionado="SeleccionarDesdeModal" OnCerrar="CerrarModalBusqueda" />
+</UiDialog>
+
+<!-- Reclasificación masiva -->
+<UiDialog Open="@mostrarModalCambiarTipoLote"
+          OnClose="CancelarCambiarTipoLote"
+          Title="Cambiar tipo de varios documentos"
+          Subtitle="@($"{documentosSeleccionados.Count} documento(s) seleccionado(s)")"
+          Size="sm">
+    <ChildContent>
+        <div class="space-y-3">
+            <UiField Label="Nuevo tipo de documento" For="cambiar-tipo-lote"
+                     Help="Los documentos se moverán a la carpeta del tipo seleccionado.">
+                <UiSelect Id="cambiar-tipo-lote" @bind-Value="tipoSeleccionadoParaLote">
+                    @foreach (var tipo in TiposDocumento)
+                    {
+                        <option value="@tipo.Id">@tipo.Nombre</option>
+                    }
+                </UiSelect>
+            </UiField>
+            <p class="text-xs text-ink-500">
+                El archivo físico no se modifica. Cada cambio queda registrado en el historial.
+            </p>
+        </div>
+    </ChildContent>
+    <Footer>
+        <UiButton Variant="secondary" OnClick="CancelarCambiarTipoLote">Cancelar</UiButton>
+        <UiButton Variant="primary" OnClick="ConfirmarCambiarTipoLote" Loading="@procesandoLote">
+            <UiIcon Name="swap-horizontal" />
+            Reclasificar
+        </UiButton>
+    </Footer>
 </UiDialog>
 
 <!-- Confirmación de eliminación -->
@@ -335,3 +371,8 @@ else if (!busquedaRealizada)
          Message="@(aviso ?? string.Empty)"
          Variant="ok"
          OnClose="CerrarAviso" />
+
+<UiToast Visible="@(!string.IsNullOrWhiteSpace(avisoError))"
+         Message="@(avisoError ?? string.Empty)"
+         Variant="danger"
+         OnClose="CerrarAvisoError" />

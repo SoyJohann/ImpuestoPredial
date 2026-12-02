@@ -1,6 +1,7 @@
 using Coactivos_Predial.Shared.AppDbContext;
 using Coactivos_Predial.Shared.Services.Common;
 using Coactivos_Predial.Shared.Models;
+using Coactivos_Predial.Shared.Services.SAuditoria;
 using Coactivos_Predial.Shared.Services.UserAccesor;
 using Microsoft.EntityFrameworkCore;
 namespace Coactivos_Predial.Shared.Services.SDocumentos;
@@ -10,7 +11,10 @@ namespace Coactivos_Predial.Shared.Services.SDocumentos;
 /// Incluye cambio de tipo (un lote y individual) con validación de módulos,
 /// activación y historial básico.
 /// </summary>
-public sealed class SDocumentosService(TenantDbContext tenantDb, IUserContextService userContext)
+public sealed class SDocumentosService(
+    TenantDbContext tenantDb,
+    IUserContextService userContext,
+    IAuditoriaService auditoria)
 {
     /// <summary>
     /// Cambia el tipo documental de un documento único.
@@ -40,11 +44,13 @@ public sealed class SDocumentosService(TenantDbContext tenantDb, IUserContextSer
         if (nuevoTipo.Modulo != documento.Modulo)
             return Result.Fail("El tipo no pertenece al módulo del documento.", ResultErrorType.Validation);
 
+        var tipoAnteriorId = documento.TipoDocumentoId;
+
         // Registrar en historial (tabla DocumentoTipoHistorial)
         await tenantDb.DocumentoTipoHistorial!.AddAsync(new DocumentoTipoHistorial
         {
             DocumentoId = documento.Id,
-            TipoAnteriorId = documento.TipoDocumentoId,
+            TipoAnteriorId = tipoAnteriorId,
             TipoNuevoId = nuevoTipoId,
             UsuarioId = userId,
             Fecha = DateTime.UtcNow
@@ -56,6 +62,13 @@ public sealed class SDocumentosService(TenantDbContext tenantDb, IUserContextSer
         documento.UpdatedAt = DateTime.UtcNow;
 
         await tenantDb.SaveChangesAsync();
+
+        await auditoria.RegistrarAsync(
+            "Reclasificar",
+            "Documento",
+            documento.Id,
+            $"Tipo {tipoAnteriorId} a {nuevoTipoId} ({nuevoTipo.Nombre})");
+
         return Result.Ok();
     }
 
@@ -120,6 +133,12 @@ public sealed class SDocumentosService(TenantDbContext tenantDb, IUserContextSer
 
         await tenantDb.DocumentoTipoHistorial!.AddRangeAsync(historiales);
         await tenantDb.SaveChangesAsync();
+
+        await auditoria.RegistrarAsync(
+            "Reclasificar",
+            "Documento",
+            string.Join(",", documentoIds),
+            $"Lote de {documentos.Count} documento(s) al tipo {nuevoTipoId} ({nuevoTipo.Nombre})");
 
         return Result.Ok();
     }

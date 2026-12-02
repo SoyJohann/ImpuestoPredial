@@ -10,6 +10,7 @@ using Coactivos_Predial.Shared.Services.FileHandler;
 using Coactivos_Predial.Shared.Services.FontResolver;
 using Coactivos_Predial.Shared.Services.SCoactivos;
 using Coactivos_Predial.Shared.Services.SContribuyentes;
+using Coactivos_Predial.Shared.Services.SAuditoria;
 using Coactivos_Predial.Shared.Services.SDatabase;
 using Coactivos_Predial.Shared.Services.SImportados;
 using Coactivos_Predial.Shared.Services.SLogin;
@@ -21,6 +22,7 @@ using Coactivos_Predial.Shared.Services.SEstadisticas;
 using Coactivos_Predial.Shared.Services.SUser;
 using Coactivos_Predial.Shared.Services.UserAccesor;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using PdfSharp.Fonts;
@@ -42,9 +44,11 @@ if (args.Contains("--seed-demo", StringComparer.Ordinal))
 }
 
 builder.Services.AddRazorPages();
+builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 builder.Services.AddRadzenComponents();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
 
 // DbContext Maestra (cadena fija)
 builder.Services.AddDbContextFactory<MasterDbContext>(options =>
@@ -76,6 +80,7 @@ builder.Services.AddScoped<ITenantConnectionFactory, TenantConnectionFactory>();
 // Servicios de conexión y usuario
 builder.Services.AddScoped<IConnectionService, ConnectionService>();
 builder.Services.AddScoped<IUserContextService, UserContextService>();
+builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<IDocumentoStorageService, DocumentoStorageService>();
 builder.Services.AddScoped<IDocumentoFileService, DocumentoFileService>();
 builder.Services.AddScoped<IDocumentoLinkService, DocumentoLinkService>();
@@ -105,8 +110,14 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        // Sesión deslizante de 8 horas: se renueva con la actividad del funcionario
+        // y no con un vencimiento absoluto de diez minutos.
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
-        options.AccessDeniedPath = "/Forbidden/";
+        options.SlidingExpiration = true;
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.AccessDeniedPath = "/";
         options.LoginPath = "/";
         options.Events.OnRedirectToLogin = context =>
         {
@@ -130,7 +141,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    // Toda página, controlador y endpoint exige sesión salvo los marcados
+    // explícitamente con [AllowAnonymous] (ingreso, registro y salida).
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 builder.Services.AddDataProtection()
     .SetApplicationName("myapp");
@@ -142,12 +160,23 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Cabeceras de seguridad para toda respuesta.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "SAMEORIGIN");
+    context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    await next();
+});
+
 app.UseHttpsRedirection();
 app.UseStaticFiles(DocumentoEndpoints.PdfJsStaticFileOptions());
 app.UseAuthentication();
 app.UseAntiforgery();
 app.UseAuthorization();
-app.MapStaticAssets();
+// Los recursos estáticos (CSS, JS, fuentes) deben poder cargarse también en el ingreso.
+app.MapStaticAssets().AllowAnonymous();
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api") && context.User.Identity?.IsAuthenticated == true)
@@ -170,7 +199,7 @@ app.MapRazorComponents<App>()
 
 var cookiePolicyOptions = new CookiePolicyOptions
 {
-    MinimumSameSitePolicy = SameSiteMode.Strict,
+    MinimumSameSitePolicy = SameSiteMode.Lax,
 };
 
 app.UseCookiePolicy(cookiePolicyOptions);

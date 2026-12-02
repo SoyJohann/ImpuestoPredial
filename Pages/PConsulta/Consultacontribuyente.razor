@@ -168,78 +168,25 @@ else if (busquedaRealizada && Contribuyentes.Count > 0)
                 </div>
 
                 <UiPanel Title="Documentos" Subtitle="@DocumentosResumen" BodyClass="p-0">
-                    <Actions>
-                        <UiButton Variant="ghost" Size="sm" OnClick="ActualizarDocumentos" Title="Actualizar" AriaLabel="Actualizar documentos">
-                            <UiIcon Name="refresh" />
-                        </UiButton>
-                    </Actions>
-
                     <ChildContent>
-                        <UiDocumentExplorer Documentos="DocumentosDto"
+                        <UiDocumentExplorer @ref="explorador"
+                                           Documentos="DocumentosDto"
                                            Tipos="TiposDocumento"
+                                           CodigoPredial="@(Seleccionado?.PropietarioDocumento)"
                                            CarpetaSeleccionadaId="carpetaSeleccionada"
                                            OnOpenCarpeta="AbrirCarpeta"
                                            OnCerrarCarpeta="CerrarCarpeta"
                                            OnVer="AbrirPdf"
                                            OnDescargar="DescargarPdf"
-                                           OnCambiarTipo="async doc => await CambiarTipoIndividual(doc)"
+                                           OnCambiarTipo="CambiarTipoIndividual"
+                                           OnCambiarTipoDirecto="CambiarTipoDirecto"
+                                           OnCambiarTipoLote="CambiarTipoLote"
+                                           OnSeleccionCambiada="ActualizarSeleccion"
                                            OnDescargarCarpeta="DescargarCarpeta"
+                                           OnExportar="ExportarDocumentos"
                                            OnActualizar="ActualizarDocumentos" />
-
-                            @if (!DocumentosFiltrados.Any())
-                            {
-                                <UiEmpty Icon="folder-open"
-                                         Title="Esta carpeta no tiene documentos"
-                                         Message="No hay documentos registrados en esta carpeta." />
-                            }
-                            else
-                            {
-                                <div class="border-b border-line px-3 py-2">
-                                    <input type="search" @bind="filtroDocumentos" @bind:event="oninput" placeholder="Filtrar documentos…" aria-label="Filtrar documentos"
-                                           class="h-8 w-full rounded-ui border border-line bg-surface px-3 text-sm text-ink-900 outline-none focus:border-accent-700 sm:max-w-xs" />
-                                </div>
-                                <UiTable Class="max-h-[calc(100vh-380px)] min-h-[160px] overscroll-contain">
-                                    <Header>
-                                        <tr>
-                                            <th><input type="checkbox" class="select-item" /></th>
-                                            <th>Fecha</th>
-                                            <th class="text-right">Acciones</th>
-                                        </tr>
-                                    </Header>
-                                    <ChildContent>
-                                        @foreach (var doc in DocumentosFiltrados)
-                                        {
-                                            <tr>
-                                                <td>
-                                                    <p class="font-medium text-ink-900">@doc.Nombre</p>
-                                                    <p class="font-numeric max-w-[320px] truncate text-xs text-ink-500">@(doc.NombreArchivo ?? doc.Ruta)</p>
-                                                </td>
-                                                <td class="font-numeric">@FechaTexto(doc.Fecha)</td>
-                                                <td class="actions">
-                                                    <div class="flex items-center justify-end gap-1">
-                                                        <UiButton Variant="ghost" Size="sm" OnClick="@((e) => AbrirPdf(doc.Id))">
-                                                            <UiIcon Name="file-text" />
-                                                            Ver
-                                                        </UiButton>
-                                                        <a class="ui-btn inline-flex h-8 items-center gap-1.5 rounded-ui border border-line px-2.5 text-xs font-medium text-ink-700 hover:bg-paper" href="/api/documentos/@doc.Id/descargar">
-                                                            <UiIcon Name="download" /> Descargar
-                                                        </a>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        }
-                                    </ChildContent>
-                                </UiTable>
-                            }
-                        }
                     </ChildContent>
                 </UiPanel>
-                <div class="mt-4 flex items-center justify-end gap-3">
-                    <UiButton Variant="primary" Size="sm" OnClick="CambiarTipoLote">
-                        <UiIcon Name="swap-horizontal" />
-                        Cambiar tipo
-                    </UiButton>
-                </div>
             </div>
         }
     </div>
@@ -247,6 +194,37 @@ else if (busquedaRealizada && Contribuyentes.Count > 0)
 
 <!-- Visor de PDF (fuera del bloque del contribuyente para que siempre exista) -->
 <PdfViewerModal @ref="pdfViewerModal" />
+
+<!-- Reclasificación masiva -->
+<UiDialog Open="@mostrarModalCambiarTipoLote"
+          OnClose="CancelarCambiarTipoLote"
+          Title="Cambiar tipo de varios documentos"
+          Subtitle="@($"{documentosSeleccionados.Count} documento(s) seleccionado(s)")"
+          Size="sm">
+    <ChildContent>
+        <div class="space-y-3">
+            <UiField Label="Nuevo tipo de documento" For="cambiar-tipo-lote"
+                     Help="Los documentos se moverán a la carpeta del tipo seleccionado.">
+                <UiSelect Id="cambiar-tipo-lote" @bind-Value="tipoSeleccionadoParaLote">
+                    @foreach (var tipo in TiposDocumento)
+                    {
+                        <option value="@tipo.Id">@tipo.Nombre</option>
+                    }
+                </UiSelect>
+            </UiField>
+            <p class="text-xs text-ink-500">
+                El archivo físico no se modifica. Cada cambio queda registrado en el historial.
+            </p>
+        </div>
+    </ChildContent>
+    <Footer>
+        <UiButton Variant="secondary" OnClick="CancelarCambiarTipoLote">Cancelar</UiButton>
+        <UiButton Variant="primary" OnClick="ConfirmarCambiarTipoLote" Loading="@procesandoLote">
+            <UiIcon Name="swap-horizontal" />
+            Reclasificar
+        </UiButton>
+    </Footer>
+</UiDialog>
 
 <!-- Modal para cambiar tipo de documento -->
 <UiDialog Open="@mostrarModalCambiarTipo"
@@ -288,3 +266,13 @@ else if (busquedaRealizada && Contribuyentes.Count > 0)
               OnContribuyenteSeleccionado="SeleccionarContribuyenteDesdeModal"
               OnCerrar="CerrarModalBusqueda" />
 </UiDialog>
+
+<UiToast Visible="@(!string.IsNullOrWhiteSpace(aviso))"
+         Message="@(aviso ?? string.Empty)"
+         Variant="ok"
+         OnClose="CerrarAviso" />
+
+<UiToast Visible="@(!string.IsNullOrWhiteSpace(avisoError))"
+         Message="@(avisoError ?? string.Empty)"
+         Variant="danger"
+         OnClose="CerrarAvisoError" />

@@ -12,6 +12,7 @@ namespace Coactivos_Predial.Pages.PLogOut
 {
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     [IgnoreAntiforgeryToken]
+    [AllowAnonymous]
     public class CerrarSesionModel : PageModel
     {
 

@@ -38,5 +38,7 @@ public partial class PrediosService
             documento.UpdatedAt = DateTime.UtcNow;
 
             await tenantDbContext.SaveChangesAsync();
+
+            await auditoria.RegistrarAsync("Eliminar", "Documento", documento.Id, documento.Nombre);
         }, "No fue posible eliminar el documento.");
 }

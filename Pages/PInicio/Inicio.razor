@@ -1,47 +1,23 @@
 @page "/Inicio"
 @using Coactivos_Predial.Shared.Components.Ui
+@using Coactivos_Predial.Shared.Services.SEstadisticas
+@using Coactivos_Predial.Shared.Services.SDatabase
+@inject IEstadisticasService Estadisticas
+@inject ITenantProvider Tenant
 
 @rendermode InteractiveServer
 
-<PageTitle>Inicio</PageTitle>
+<PageTitle>Panel de control</PageTitle>
 
-<div class="mb-6">
-    <h1 class="text-2xl font-bold tracking-tight text-ink-900">Módulos</h1>
-    <p class="mt-1 text-sm text-ink-500">Seleccione un módulo para gestionar sus documentos.</p>
-</div>
-
-<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-    <UiFolderCard Title="Predial"
-                  Description="Gestione los documentos de impuesto predial."
-                  Href="/Consultapage"
-                  Variant="amber"
-                  IconName="Predial" />
-
-    <UiFolderCard Title="Industria y Comercio"
-                  Description="Gestione los documentos de industria y comercio."
-                  Badge="En preparación"
-                  Variant="blue"
-                  IconName="IndustriaYComercio" />
-</div>
-
-<div class="mt-8">
-    <UiPanel Title="Documentos" Subtitle="Conteo de documentos registrados en el sistema." BodyClass="p-0">
-        <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="border border-line rounded-ui p-4 bg-surface">
-                <dt class="text-xs font-medium text-ink-500 uppercase tracking-wider">Predial</dt>
-                <dd class="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink-900">
-                    @documentosPredial?.ToString("N0") ?? "—"
-                </dd>
-                <p class="mt-2 text-xs text-ink-500">documentos activos</p>
-            </div>
-
-            <div class="border border-line rounded-ui p-4 bg-surface">
-                <dt class="text-xs font-medium text-ink-500 uppercase tracking-wider">Industria y Comercio</dt>
-                <dd class="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink-700">—</dd>
-                <p class="mt-2 text-xs text-ink-500">sin registros por ahora</p>
-            </div>
-        </dl>
-    </UiPanel>
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <h1 class="text-[22px] font-semibold leading-7 text-ink-900">Panel de control</h1>
+        <p class="mt-1 text-sm text-ink-500">Resumen documental y de procesos del municipio.</p>
+    </div>
+    <UiButton Variant="secondary" OnClick="CargarAsync" Loading="@cargando">
+        <UiIcon Name="refresh" Size="14" />
+        Actualizar
+    </UiButton>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(error))
@@ -51,11 +27,201 @@
     </div>
 }
 
-@if (cargando && !documentosPredial.HasValue)
+@if (panel is null && cargando)
 {
-    <div class="mt-4">
-        <UiPanel>
-            <UiLoading Text="Cargando estadísticas…" />
-        </UiPanel>
+    <div class="mt-4"><UiPanel><UiLoading Text="Cargando indicadores…" /></UiPanel></div>
+}
+else if (panel is { } p)
+{
+    <!-- Franja de indicadores -->
+    <UiPanel Class="mt-4" BodyClass="p-0">
+        <dl class="grid grid-cols-2 divide-x divide-y divide-line sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+            <div class="px-4 py-3">
+                <dt class="text-[11px] font-medium uppercase tracking-wide text-ink-500">Documentos</dt>
+                <dd class="font-numeric mt-1 text-2xl font-semibold text-ink-900">@p.TotalDocumentos.ToString("N0")</dd>
+                <p class="mt-0.5 text-xs text-ink-500">Predial @p.DocumentosPredial.ToString("N0") · ICA @p.DocumentosIca.ToString("N0")</p>
+            </div>
+            <div class="px-4 py-3">
+                <dt class="text-[11px] font-medium uppercase tracking-wide text-ink-500">Predios</dt>
+                <dd class="font-numeric mt-1 text-2xl font-semibold text-ink-900">@p.Predios.ToString("N0")</dd>
+                <p class="mt-0.5 text-xs text-ink-500">registrados en el municipio</p>
+            </div>
+            <div class="px-4 py-3">
+                <dt class="text-[11px] font-medium uppercase tracking-wide text-ink-500">Sin documentos</dt>
+                <dd class="font-numeric mt-1 text-2xl font-semibold @(p.PrediosSinDocumentos > 0 ? "text-warn-600" : "text-ink-900")">
+                    @p.PrediosSinDocumentos.ToString("N0")
+                </dd>
+                <p class="mt-0.5 text-xs text-ink-500">predios sin archivos cargados</p>
+            </div>
+            <div class="px-4 py-3">
+                <dt class="text-[11px] font-medium uppercase tracking-wide text-ink-500">Persuasivos</dt>
+                <dd class="font-numeric mt-1 text-2xl font-semibold text-ink-900">@p.ProcesosPersuasivos.ToString("N0")</dd>
+                <p class="mt-0.5 text-xs text-ink-500">procesos registrados</p>
+            </div>
+            <div class="px-4 py-3">
+                <dt class="text-[11px] font-medium uppercase tracking-wide text-ink-500">Coactivos</dt>
+                <dd class="font-numeric mt-1 text-2xl font-semibold text-ink-900">@p.ProcesosCoactivos.ToString("N0")</dd>
+                <p class="mt-0.5 text-xs text-ink-500">procesos registrados</p>
+            </div>
+            <div class="px-4 py-3">
+                <dt class="text-[11px] font-medium uppercase tracking-wide text-ink-500">Cargas del mes</dt>
+                <dd class="font-numeric mt-1 text-2xl font-semibold text-ink-900">@CargasDelMes.ToString("N0")</dd>
+                <p class="mt-0.5 text-xs text-ink-500">documentos nuevos</p>
+            </div>
+        </dl>
+    </UiPanel>
+
+    <div class="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div class="space-y-4">
+            <!-- Documentos por tipo -->
+            <UiPanel Title="Documentos por tipo" Subtitle="Módulo predial" BodyClass="p-0">
+                @if (p.DocumentosPorTipoPredial.Count == 0)
+                {
+                    <UiEmpty Icon="folder" Title="Sin documentos" Message="Aún no hay documentos clasificados en predial." />
+                }
+                else
+                {
+                    <ul class="divide-y divide-line">
+                        @foreach (var tipo in p.DocumentosPorTipoPredial)
+                        {
+                            <li class="px-4 py-2.5">
+                                <div class="flex items-center justify-between gap-3">
+                                    <span class="truncate text-sm text-ink-900">@tipo.Etiqueta</span>
+                                    <span class="font-numeric shrink-0 text-sm font-semibold text-ink-900">@tipo.Cantidad.ToString("N0")</span>
+                                </div>
+                                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper">
+                                    <div class="h-full rounded-full @(tipo.Etiqueta.Contains("clasificar", StringComparison.OrdinalIgnoreCase) ? "bg-warn-600" : "bg-accent-700")"
+                                         style="width:@Porcentaje(tipo.Cantidad, p.DocumentosPorTipoPredial.Max(x => x.Cantidad))%"></div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </UiPanel>
+
+            <!-- Cargas por mes -->
+            <UiPanel Title="Cargas de los últimos seis meses" Subtitle="Documentos activos" BodyClass="p-4">
+                <div class="flex h-40 items-end gap-3">
+                    @foreach (var mes in p.CargasUltimosMeses)
+                    {
+                        <div class="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                            <span class="font-numeric text-xs font-semibold text-ink-700">@mes.Cantidad</span>
+                            <div class="w-full rounded-t bg-accent-700/80"
+                                 style="height:@AlturaBarra(mes.Cantidad, p.CargasUltimosMeses.Max(x => x.Cantidad))%"
+                                 title="@mes.Mes.ToString("MMMM yyyy"): @mes.Cantidad documento(s)"></div>
+                            <span class="text-[11px] capitalize text-ink-500">@mes.Mes.ToString("MMM")</span>
+                        </div>
+                    }
+                </div>
+            </UiPanel>
+        </div>
+
+        <div class="space-y-4">
+            <!-- Accesos a módulos -->
+            <UiPanel Title="Módulos" BodyClass="p-0">
+                <a href="/Consultapage" class="flex items-center gap-3 border-b border-line px-4 py-3 transition-colors hover:bg-paper">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ui bg-accent-50 text-accent-700">
+                        <UiIcon Name="folder" Size="16" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-medium text-ink-900">Predial</span>
+                        <span class="block text-xs text-ink-500">@p.DocumentosPredial.ToString("N0") documento(s)</span>
+                    </span>
+                    <UiIcon Name="chevron-right" Size="16" Class="text-ink-500" />
+                </a>
+                <a href="/Consultacontribuyente" class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-paper">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ui bg-paper text-ink-700">
+                        <UiIcon Name="users" Size="16" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-medium text-ink-900">Industria y comercio</span>
+                        <span class="block text-xs text-ink-500">@p.DocumentosIca.ToString("N0") documento(s)</span>
+                    </span>
+                    <UiIcon Name="chevron-right" Size="16" Class="text-ink-500" />
+                </a>
+            </UiPanel>
+
+            <!-- Actividad reciente -->
+            <UiPanel Title="Actividad reciente" Subtitle="Últimos eventos" BodyClass="p-0">
+                @if (p.ActividadReciente.Count == 0)
+                {
+                    <UiEmpty Icon="clipboard-list" Title="Sin actividad" Message="Las acciones sobre documentos aparecerán aquí." />
+                }
+                else
+                {
+                    <ul class="divide-y divide-line">
+                        @foreach (var evento in p.ActividadReciente)
+                        {
+                            <li class="px-4 py-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="truncate text-xs font-medium text-ink-900">@evento.Accion · @evento.Entidad</span>
+                                    <span class="font-numeric shrink-0 text-[11px] text-ink-500">@FechaLocal(evento.Fecha)</span>
+                                </div>
+                                <p class="mt-0.5 truncate text-xs text-ink-500" title="@evento.Detalle">
+                                    @(evento.Usuario ?? "Sistema") — @(evento.Detalle ?? "sin detalle")
+                                </p>
+                            </li>
+                        }
+                    </ul>
+                }
+            </UiPanel>
+        </div>
     </div>
+}
+
+@code {
+    private PanelDto? panel;
+    private string? error;
+    private bool cargando = true;
+
+    private int CargasDelMes => panel?.CargasUltimosMeses.LastOrDefault()?.Cantidad ?? 0;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Tenant.InitializeAsync();
+            var resultado = await Estadisticas.GetPanelAsync();
+
+            if (resultado.IsSuccess)
+            {
+                panel = resultado.Value;
+                error = null;
+            }
+            else
+            {
+                error = resultado.Error ?? "No fue posible obtener los indicadores.";
+            }
+        }
+        finally
+        {
+            cargando = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static int Porcentaje(int valor, int maximo) =>
+        maximo <= 0 ? 0 : Math.Max(2, (int)Math.Round(valor * 100d / maximo));
+
+    private static int AlturaBarra(int valor, int maximo) =>
+        maximo <= 0 ? 0 : Math.Max(4, (int)Math.Round(valor * 100d / maximo));
+
+    private static string FechaLocal(DateTime utc)
+    {
+        try
+        {
+            var zona = TimeZoneInfo.FindSystemTimeZoneById("America/Bogota");
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zona)
+                .ToString("dd/MM HH:mm");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return utc.AddHours(-5).ToString("dd/MM HH:mm");
+        }
+    }
 }

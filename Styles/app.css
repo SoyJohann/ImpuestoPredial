@@ -11,6 +11,7 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 
 @source "../Pages/PConsulta/**/*.razor";
+@source "../Pages/PAuditoria/**/*.razor";
 @source "../Pages/PInicio/**/*.razor";
 @source "../Pages/PInfractores/**/*.razor";
 @source "../Pages/PParametros/**/*.razor";

@@ -291,6 +291,62 @@ namespace Coactivos_Predial.Database.EFMigrations
                     b.ToTable("Documentos");
                 });
 
+            modelBuilder.Entity("Coactivos_Predial.Shared.Models.EventoAuditoria", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("Id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("Accion");
+
+                    b.Property<string>("Detalle")
+                        .HasColumnType("text")
+                        .HasColumnName("Detalle");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("Entidad");
+
+                    b.Property<string>("EntidadId")
+                        .HasColumnType("text")
+                        .HasColumnName("EntidadId");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("Fecha")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Ip")
+                        .HasColumnType("text")
+                        .HasColumnName("Ip");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("UsuarioId");
+
+                    b.Property<string>("UsuarioNombre")
+                        .HasColumnType("text")
+                        .HasColumnName("UsuarioNombre");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Accion");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("Entidad", "EntidadId");
+
+                    b.ToTable("EventosAuditoria");
+                });
+
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Importados", b =>
                 {
                     b.Property<int>("Id")

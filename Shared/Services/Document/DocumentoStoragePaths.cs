@@ -39,7 +39,7 @@ public static class DocumentoStoragePaths
     }
 
     /// <summary>Valida que la clave sea un nombre de archivo simple y con extensión PDF.</summary>
-    public static string ValidateStorageKey(string storageKey)
+    private static string ValidateStorageKey(string storageKey)
     {
         if (string.IsNullOrWhiteSpace(storageKey))
             throw new ArgumentException("La clave de almacenamiento está vacía.", nameof(storageKey));
