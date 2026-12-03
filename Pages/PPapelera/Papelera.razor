@@ -1,0 +1,263 @@
+@page "/Papelera"
+@using Coactivos_Predial.Shared.Components.Ui
+@using Coactivos_Predial.Shared.Services.Document.Enums
+@using Coactivos_Predial.Shared.Services.SPapelera
+@attribute [Authorize(Roles = "2")]
+@rendermode InteractiveServer
+@inject IPapeleraService PapeleraServicio
+
+<PageTitle>Papelera</PageTitle>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <h1 class="text-[22px] font-semibold leading-7 text-ink-900">Papelera</h1>
+        <p class="mt-1 text-sm text-ink-500">
+            Documentos eliminados que pueden devolverse a su expediente. La restauración queda registrada en auditoría.
+        </p>
+    </div>
+    <UiButton Variant="secondary" OnClick="CargarAsync" Loading="@cargando">
+        <UiIcon Name="refresh" Size="14" />
+        Actualizar
+    </UiButton>
+</div>
+
+<UiPanel Class="mt-4" Title="Filtros" BodyClass="p-4">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <UiField Label="Buscar" For="pap-texto" Help="Detalle, archivo o código del expediente.">
+            <UiInput Id="pap-texto" @bind-Value="texto" Placeholder="Ej. 01-02-0034-0012-000" />
+        </UiField>
+        <UiField Label="Módulo" For="pap-modulo">
+            <UiSelect Id="pap-modulo" @bind-Value="moduloTexto" Placeholder="Todos">
+                <option value="@((int)Modulo.Predial)">Predial</option>
+                <option value="@((int)Modulo.IndustriaComercio)">Industria y comercio</option>
+            </UiSelect>
+        </UiField>
+        <div class="flex items-end gap-2">
+            <UiButton OnClick="AplicarFiltros">
+                <UiIcon Name="search" Size="14" />
+                Filtrar
+            </UiButton>
+            <UiButton Variant="ghost" OnClick="LimpiarFiltros">Limpiar</UiButton>
+        </div>
+    </div>
+</UiPanel>
+
+@if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="mt-4 rounded-ui border border-danger-600/20 bg-danger-600/5 px-4 py-2.5 text-sm text-danger-600" role="alert">
+        @error
+    </div>
+}
+
+<UiPanel Class="mt-4" Title="Documentos eliminados" Subtitle="@(total == 0 ? "Sin registros" : $"{total:N0} documento(s)")" BodyClass="p-0">
+    @if (cargando)
+    {
+        <div class="p-4"><UiLoading Text="Consultando papelera…" /></div>
+    }
+    else if (documentos.Count == 0)
+    {
+        <UiEmpty Icon="trash" Title="Papelera vacía" Message="No hay documentos eliminados con los filtros seleccionados." />
+    }
+    else
+    {
+        <UiTable Bordered="false">
+            <Header>
+                <tr>
+                    <th scope="col">Eliminado</th>
+                    <th scope="col">Documento</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Expediente</th>
+                    <th scope="col">Eliminó</th>
+                    <th scope="col" class="text-right">Acción</th>
+                </tr>
+            </Header>
+            <ChildContent>
+                @foreach (var doc in documentos)
+                {
+                    <tr>
+                        <td class="font-numeric whitespace-nowrap text-ink-700">@FechaLocal(doc.EliminadoEn)</td>
+                        <td class="max-w-[260px]">
+                            <span class="block truncate font-medium text-ink-900" title="@doc.Nombre">@doc.Nombre</span>
+                            <span class="font-numeric block truncate text-xs text-ink-500" title="@doc.NombreArchivo">
+                                @(string.IsNullOrWhiteSpace(doc.NombreArchivo) ? "Sin nombre de archivo" : doc.NombreArchivo)
+                            </span>
+                        </td>
+                        <td class="whitespace-nowrap text-ink-700">@(doc.Tipo ?? "—")</td>
+                        <td class="font-numeric whitespace-nowrap text-ink-700">@(doc.Referencia ?? "—")</td>
+                        <td class="max-w-[160px] truncate text-xs text-ink-500" title="@doc.EliminadoPor">
+                            @(string.IsNullOrWhiteSpace(doc.EliminadoPor) ? "Sin registro" : doc.EliminadoPor)
+                        </td>
+                        <td class="text-right">
+                            <UiButton Variant="secondary" Size="sm" OnClick="@(() => PreguntarRestaurar(doc))">
+                                <UiIcon Name="archive" Size="12" />
+                                Restaurar
+                            </UiButton>
+                        </td>
+                    </tr>
+                }
+            </ChildContent>
+        </UiTable>
+
+        <div class="border-t border-line px-4 py-3">
+            <UiPager Page="pagina" PageSize="tamano" TotalItems="total" OnPageChanged="CambiarPagina" />
+        </div>
+    }
+</UiPanel>
+
+<UiDialog Open="@mostrarConfirmacion"
+          OnClose="CancelarRestaurar"
+          Title="Restaurar documento"
+          Subtitle="@(documentoPendiente?.Nombre ?? string.Empty)">
+    <ChildContent>
+        <p class="text-sm text-ink-700">
+            El documento volverá a su expediente y quedará disponible para consulta y descarga.
+        </p>
+        <p class="mt-2 rounded-ui border border-line bg-paper px-3 py-2 text-xs text-ink-500">
+            Tipo: @(documentoPendiente?.Tipo ?? "—") · Expediente: @(documentoPendiente?.Referencia ?? "—")
+        </p>
+    </ChildContent>
+    <Footer>
+        <UiButton Variant="secondary" OnClick="CancelarRestaurar">Cancelar</UiButton>
+        <UiButton Variant="primary" OnClick="ConfirmarRestaurar" Loading="@restaurando">
+            <UiIcon Name="archive" Size="14" />
+            Restaurar documento
+        </UiButton>
+    </Footer>
+</UiDialog>
+
+<UiToast Visible="@(!string.IsNullOrWhiteSpace(aviso))"
+         Message="@(aviso ?? string.Empty)"
+         Variant="ok"
+         OnClose="() => aviso = null" />
+
+<UiToast Visible="@(!string.IsNullOrWhiteSpace(avisoError))"
+         Message="@(avisoError ?? string.Empty)"
+         Variant="danger"
+         OnClose="() => avisoError = null" />
+
+@code {
+    private const int tamano = 25;
+
+    private List<DocumentoPapeleraDto> documentos = [];
+    private int total;
+    private int pagina = 1;
+    private bool cargando = true;
+    private string? error;
+    private string texto = string.Empty;
+    private string moduloTexto = string.Empty;
+
+    private DocumentoPapeleraDto? documentoPendiente;
+    private bool mostrarConfirmacion;
+    private bool restaurando;
+    private string? aviso;
+    private string? avisoError;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private Task AplicarFiltros()
+    {
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task LimpiarFiltros()
+    {
+        texto = string.Empty;
+        moduloTexto = string.Empty;
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task CambiarPagina(int nueva)
+    {
+        pagina = nueva;
+        return CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            int? modulo = int.TryParse(moduloTexto, out var valor) ? valor : null;
+            var filtro = new PapeleraFiltro(
+                string.IsNullOrWhiteSpace(texto) ? null : texto.Trim(),
+                modulo,
+                pagina,
+                tamano);
+
+            var resultado = await PapeleraServicio.ConsultarAsync(filtro);
+            if (resultado.IsSuccess && resultado.Value is { } data)
+            {
+                documentos = data.Documentos.ToList();
+                total = data.Total;
+            }
+            else
+            {
+                documentos = [];
+                total = 0;
+                error = resultado.Error ?? "No fue posible consultar la papelera.";
+            }
+        }
+        finally
+        {
+            cargando = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void PreguntarRestaurar(DocumentoPapeleraDto doc)
+    {
+        documentoPendiente = doc;
+        mostrarConfirmacion = true;
+    }
+
+    private void CancelarRestaurar()
+    {
+        documentoPendiente = null;
+        mostrarConfirmacion = false;
+    }
+
+    private async Task ConfirmarRestaurar()
+    {
+        if (documentoPendiente is null) return;
+
+        restaurando = true;
+        try
+        {
+            var resultado = await PapeleraServicio.RestaurarAsync(documentoPendiente.Id);
+            if (resultado.IsSuccess)
+            {
+                aviso = $"Se restauró el documento {documentoPendiente.Nombre}.";
+                mostrarConfirmacion = false;
+                documentoPendiente = null;
+                await CargarAsync();
+            }
+            else
+            {
+                avisoError = resultado.Error ?? "No fue posible restaurar el documento.";
+            }
+        }
+        finally
+        {
+            restaurando = false;
+        }
+    }
+
+    private static string FechaLocal(DateTime utc)
+    {
+        try
+        {
+            var zona = TimeZoneInfo.FindSystemTimeZoneById("America/Bogota");
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zona)
+                .ToString("dd/MM/yyyy HH:mm");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return utc.AddHours(-5).ToString("dd/MM/yyyy HH:mm");
+        }
+    }
+}

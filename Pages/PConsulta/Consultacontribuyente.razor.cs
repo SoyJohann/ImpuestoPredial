@@ -2,23 +2,33 @@ using Coactivos_Predial.Shared.Components.Ui;
 using Coactivos_Predial.Shared.Models;
 using Coactivos_Predial.Shared.Services.Document;
 using Coactivos_Predial.Shared.Services.Document.Enums;
-using Coactivos_Predial.Shared.Services.SContribuyentes;
 using Coactivos_Predial.Shared.Services.SPDios.Responses;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
+using Coactivos_Predial.Shared.Services.SPredios.Requests;
 
 namespace Coactivos_Predial.Pages.PConsulta;
 
 public partial class Consultacontribuyente
 {
+    private int TipoSeleccionadoId =>
+        int.TryParse(tipoDocumentoSeleccionado, out var tipoId) ? tipoId : 0;
+
     private string nit = string.Empty;
     private List<ContribuyenteDto> Contribuyentes { get; set; } = [];
     private ContribuyenteDto? Seleccionado { get; set; }
     private List<DocumentoDto> DocumentosDto { get; set; } = [];
+    private Documentos Documentos { get; set; } = new();
     private List<TipoDocumentoDto> TiposDocumento { get; set; } = [];
     private string filtroDocumentos = string.Empty;
     private int? carpetaSeleccionada;
     private PdfViewerModal? pdfViewerModal;
-
+    private string tipoDocumentoSeleccionado = string.Empty;
+    private string archivoSeleccionado = string.Empty;
+    private readonly List<IBrowserFile> loadedFiles = new();
+    private const long MaxFileSize = 4 * 1024 * 1024;
+    private readonly List<string> errors = [];
+    
     private bool isLoading;
     private bool busquedaRealizada;
     private bool mostrarModalBusqueda;
@@ -32,6 +42,8 @@ public partial class Consultacontribuyente
     private bool procesandoLote;
     private string? aviso;
     private string? avisoError;
+    private bool mostrarModalSubir;
+    private bool subiendo;
 
     private IEnumerable<DocumentoDto> DocumentosFiltrados
     {
@@ -54,6 +66,39 @@ public partial class Consultacontribuyente
             return documentos;
         }
     }
+    private Task AbrirModalSubir(int? tipoId)
+    {
+        LimpiarCarga(tipoId ?? carpetaSeleccionada);
+        mostrarModalSubir = true;
+        return Task.CompletedTask;
+    }
+
+    private void CerrarModalSubir() => mostrarModalSubir = false;
+
+    private void LimpiarCarga(int? tipoId = null)
+    {
+        var tipoInicial = tipoId is int id && TiposDocumento.Any(tipo => tipo.Id == id)
+            ? id
+            : TiposDocumento.FirstOrDefault()?.Id ?? 0;
+
+        Documentos = new Documentos
+        {
+            TipoDocumentoId = tipoInicial,
+            Nombre = tipoId is null ? string.Empty : NombreCarpeta(tipoInicial)
+        };
+        tipoDocumentoSeleccionado = tipoInicial.ToString();
+        archivoSeleccionado = string.Empty;
+        loadedFiles.Clear();
+        errors.Clear();
+    }
+
+    private void ArchivoSeleccionado(InputFileChangeEventArgs e)
+    {
+        if (subiendo) return;
+
+        LoadFiles(e);
+    }
+
 
     private string NegociosResumen => Contribuyentes.Count == 0
         ? "Sin negocios"
@@ -156,6 +201,138 @@ public partial class Consultacontribuyente
             DocumentosDto = [];
             errorBusqueda = resultado.Error ?? "No fue posible consultar los documentos del contribuyente.";
         }
+    }
+
+    private async Task SubirDocumento()
+    {
+        var contribuyente = Seleccionado;
+
+        // Evita que dos clics rápidos creen dos registros durante la primera petición.
+        if (contribuyente is null || subiendo || !ValidarDocumentoSeleccionado())
+        {
+            return;
+        }
+
+        Documentos.PredioId = null;
+        Documentos.ContribuyenteId = contribuyente.Id;
+        var tipoSubido = TipoSeleccionadoId;
+        subiendo = true;
+        var documentosAntes = DocumentosDto.Count;
+        await InvokeAsync(StateHasChanged);
+        await Task.Yield();
+
+        try
+        {
+            await GuardarDocumentoAsync(contribuyente.Id);
+        }
+        finally
+        {
+            subiendo = false;
+        }
+
+        if (DocumentosDto.Count > documentosAntes)
+        {
+            carpetaSeleccionada = tipoSubido;
+            LimpiarCarga(tipoSubido);
+            mostrarModalSubir = false;
+            aviso = "Documento cargado correctamente.";
+        }
+    }
+
+    private async Task GuardarDocumentoAsync(int contribuyenteId)
+    {
+        if (loadedFiles.Count != 1)
+        {
+            errors.Add("Seleccione un solo archivo con extensión .pdf.");
+            return;
+        }
+
+        await using var contenido = loadedFiles[0].OpenReadStream(MaxFileSize);
+        var request = new AgregarDocumentoRequest
+        {
+            PredioId = 0,
+            ContribuyenteId = contribuyenteId,
+            Modulo = Modulo.IndustriaComercio,
+            TipoDocumentoId = TipoSeleccionadoId,
+            Nombre = Documentos.Nombre,
+            NombreArchivo = loadedFiles[0].Name,
+            Contenido = contenido,
+            Fecha = Documentos.Fecha ?? DateTime.Today
+        };
+
+        var resultado = await PrediosService.AgregarDocumento(request);
+        if (resultado.IsFailure)
+        {
+            errorBusqueda = resultado.Error ?? "No fue posible guardar el documento.";
+            Console.WriteLine($"Error en agregar el pdf: {resultado.Error}");
+            return;
+        }
+
+        await CargarDocumentosAsync(contribuyenteId);
+    }
+
+    private async Task LoadFiles(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            errors.Clear();
+            loadedFiles.Clear();
+            archivoSeleccionado = string.Empty;
+
+            if (e.FileCount != 1)
+            {
+                errors.Add("Seleccione un solo archivo PDF.");
+                return;
+            }
+
+            var file = e.File;
+            if (!string.Equals(Path.GetExtension(file.Name), ".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add("El archivo debe tener extensión .pdf.");
+                return;
+            }
+
+            if (file.Size <= 0 || file.Size > MaxFileSize)
+            {
+                errors.Add("El PDF debe pesar más de 0 y hasta 4 MB.");
+                return;
+            }
+
+            archivoSeleccionado = Path.GetFileName(file.Name);
+            loadedFiles.Add(file);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Unexpected error in LoadFiles: {ex.Message}");
+            throw;
+        }
+    }
+
+    private bool ValidarDocumentoSeleccionado()
+    {
+        errors.Clear();
+
+        if (TipoSeleccionadoId <= 0
+            || !TiposDocumento.Any(tipo => tipo.Id == TipoSeleccionadoId))
+        {
+            errors.Add("Seleccione un tipo de documento.");
+        }
+
+        if (string.IsNullOrWhiteSpace(Documentos.Nombre))
+        {
+            errors.Add("Ingrese el detalle del documento.");
+        }
+
+        if (loadedFiles.Count != 1 || string.IsNullOrWhiteSpace(archivoSeleccionado))
+        {
+            errors.Add("Seleccione un solo archivo con extensión .pdf.");
+        }
+        else if (loadedFiles[0].Size <= 0 || loadedFiles[0].Size > MaxFileSize)
+        {
+            errors.Add("El PDF debe pesar más de 0 y hasta 4 MB.");
+        }
+
+        return errors.Count == 0;
     }
 
     private Task ActualizarDocumentos() =>

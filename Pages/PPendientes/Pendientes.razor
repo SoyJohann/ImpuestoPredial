@@ -1,0 +1,195 @@
+@page "/Pendientes"
+@using Coactivos_Predial.Shared.Components.Ui
+@using Coactivos_Predial.Shared.Services.SPendientes
+@rendermode InteractiveServer
+@inject IPendientesService PendientesServicio
+
+<PageTitle>Pendientes</PageTitle>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <h1 class="text-[22px] font-semibold leading-7 text-ink-900">Pendientes</h1>
+        <p class="mt-1 text-sm text-ink-500">Expedientes incompletos según las reglas de control documental del municipio.</p>
+    </div>
+    <div class="flex items-center gap-2">
+        <a href="@UrlExportacion"
+           class="inline-flex h-8 items-center gap-1.5 rounded-ui border border-line bg-surface px-3 text-xs font-medium text-ink-700 transition-colors hover:bg-paper"
+           title="Descargar la categoría seleccionada en CSV">
+            <UiIcon Name="download" Size="14" />
+            Exportar CSV
+        </a>
+        <UiButton Variant="secondary" OnClick="CargarAsync" Loading="@cargando">
+            <UiIcon Name="refresh" Size="14" />
+            Actualizar
+        </UiButton>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="mt-4 rounded-ui border border-danger-600/20 bg-danger-600/5 px-4 py-2.5 text-sm text-danger-600" role="alert">
+        @error
+    </div>
+}
+
+<UiPanel Class="mt-4" BodyClass="p-0">
+    <div class="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0">
+        @foreach (var categoria in PendientesCategorias.Todas)
+        {
+            var activa = categoria == seleccionada;
+            <button type="button"
+                    @onclick="@(() => Seleccionar(categoria))"
+                    class="px-4 py-3 text-left transition-colors @(activa ? "bg-accent-700/5" : "hover:bg-paper")"
+                    aria-pressed="@(activa ? "true" : "false")">
+                <span class="block text-[11px] font-medium uppercase tracking-wide @(activa ? "text-accent-700" : "text-ink-500")">
+                    @PendientesCategorias.Etiqueta(categoria)
+                </span>
+                <span class="font-numeric mt-1 block text-2xl font-semibold @(Cantidad(categoria) > 0 ? "text-ink-900" : "text-ink-500")">
+                    @Cantidad(categoria).ToString("N0")
+                </span>
+            </button>
+        }
+    </div>
+</UiPanel>
+
+<UiPanel Class="mt-4"
+         Title="@PendientesCategorias.Etiqueta(seleccionada)"
+         Subtitle="@(total == 0 ? "Sin registros" : $"{total:N0} registro(s)")"
+         BodyClass="p-0">
+    @if (cargando)
+    {
+        <div class="p-4"><UiLoading Text="Calculando pendientes…" /></div>
+    }
+    else if (items.Count == 0)
+    {
+        <UiEmpty Icon="check-circle"
+                 Title="Nada pendiente"
+                 Message="Esta categoría no tiene registros por atender." />
+    }
+    else
+    {
+        <UiTable Bordered="false">
+            <Header>
+                <tr>
+                    <th scope="col">Referencia</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Detalle</th>
+                    <th scope="col" class="text-right">Acción</th>
+                </tr>
+            </Header>
+            <ChildContent>
+                @foreach (var item in items)
+                {
+                    <tr>
+                        <td class="font-numeric whitespace-nowrap text-ink-900">@(item.Referencia ?? "—")</td>
+                        <td class="max-w-[380px]">
+                            <span class="block truncate" title="@item.Descripcion">@(item.Descripcion ?? "—")</span>
+                        </td>
+                        <td class="max-w-[360px] text-xs text-ink-500">
+                            <span class="block truncate" title="@item.Detalle">@(item.Detalle ?? "—")</span>
+                        </td>
+                        <td class="text-right">
+                            @if (!string.IsNullOrWhiteSpace(item.Url))
+                            {
+                                <a href="@item.Url"
+                                   class="inline-flex h-8 items-center gap-1.5 rounded-ui border border-line px-2.5 text-xs font-medium text-ink-700 transition-colors hover:bg-paper">
+                                    Abrir
+                                    <UiIcon Name="chevron-right" Size="12" />
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="text-xs text-ink-500">Sin enlace</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </ChildContent>
+        </UiTable>
+
+        <div class="border-t border-line px-4 py-3">
+            <UiPager Page="pagina" PageSize="tamano" TotalItems="total" OnPageChanged="CambiarPagina" />
+        </div>
+    }
+</UiPanel>
+
+@code {
+    private const int tamano = 25;
+
+    private PendientesResumenDto? resumen;
+    private IReadOnlyList<PendienteDto> items = [];
+    private int total;
+    private int pagina = 1;
+    private string seleccionada = PendientesCategorias.PrediosSinDocumentos;
+    private bool cargando = true;
+    private string? error;
+
+    private string UrlExportacion => $"/api/exportar/pendientes?categoria={seleccionada}";
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private int Cantidad(string categoria)
+    {
+        if (resumen is null) return 0;
+        return categoria switch
+        {
+            PendientesCategorias.PrediosSinDocumentos => resumen.PrediosSinDocumentos,
+            PendientesCategorias.ContribuyentesSinDocumentos => resumen.ContribuyentesSinDocumentos,
+            PendientesCategorias.DocumentosSinClasificar => resumen.DocumentosSinClasificar,
+            PendientesCategorias.PrediosSinPropietario => resumen.PrediosSinPropietario,
+            _ => 0
+        };
+    }
+
+    private Task Seleccionar(string categoria)
+    {
+        if (seleccionada == categoria) return Task.CompletedTask;
+        seleccionada = categoria;
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task CambiarPagina(int nueva)
+    {
+        pagina = nueva;
+        return CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var resultadoResumen = await PendientesServicio.GetResumenAsync();
+            if (resultadoResumen.IsSuccess)
+            {
+                resumen = resultadoResumen.Value;
+            }
+            else
+            {
+                error = resultadoResumen.Error ?? "No fue posible calcular los pendientes.";
+            }
+
+            var resultado = await PendientesServicio.GetAsync(seleccionada, pagina, tamano);
+            if (resultado.IsSuccess && resultado.Value is { } data)
+            {
+                items = data.Items;
+                total = data.Total;
+            }
+            else
+            {
+                items = [];
+                total = 0;
+                error ??= resultado.Error ?? "No fue posible consultar la categoría.";
+            }
+        }
+        finally
+        {
+            cargando = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+}

@@ -1,12 +1,7 @@
 @page "/Consultacontribuyente"
 @using Coactivos_Predial.Shared.Components
-@using Coactivos_Predial.Shared.Models
-@using Coactivos_Predial.Shared.Services.Document
-@using Coactivos_Predial.Shared.Services.Document.Enums
 @using Coactivos_Predial.Shared.Services.SDatabase
 @using Coactivos_Predial.Shared.Services.SContribuyentes
-@using Coactivos_Predial.Shared.Services.SDocumentos
-@using Coactivos_Predial.Shared.Services.SPDios.Responses
 
 @rendermode InteractiveServer
 @inject IContribuyentesService contribuyentesService
@@ -15,6 +10,8 @@
 @inject ITenantProvider Tenant
 @inject IJSRuntime JSRuntime
 @inject Coactivos_Predial.Shared.Services.SDocumentos.SDocumentosService sDocumentosService
+@using Coactivos_Predial.Shared.Services.SPredios
+@inject IPrediosService PrediosService
 
 <PageTitle>Consulta de contribuyente</PageTitle>
 
@@ -184,6 +181,7 @@ else if (busquedaRealizada && Contribuyentes.Count > 0)
                                            OnSeleccionCambiada="ActualizarSeleccion"
                                            OnDescargarCarpeta="DescargarCarpeta"
                                            OnExportar="ExportarDocumentos"
+                                           OnSubir="tipoId => AbrirModalSubir(tipoId)"
                                            OnActualizar="ActualizarDocumentos" />
                     </ChildContent>
                 </UiPanel>
@@ -265,6 +263,52 @@ else if (busquedaRealizada && Contribuyentes.Count > 0)
     <Busqueda Modo="ModoBusqueda.Contribuyente"
               OnContribuyenteSeleccionado="SeleccionarContribuyenteDesdeModal"
               OnCerrar="CerrarModalBusqueda" />
+</UiDialog>
+
+<!-- Modal para subir PDF -->
+<UiDialog Open="@mostrarModalSubir"
+          OnClose="CerrarModalSubir"
+          Title="Subir PDF"
+          Subtitle="Un archivo PDF de hasta 4 MB.">
+    <ChildContent>
+        <div class="space-y-3">
+            <UiField Label="Tipo de documento" For="documento-tipo">
+                <UiSelect Id="documento-tipo" @bind-Value="tipoDocumentoSeleccionado">
+                    @foreach (var tipo in TiposDocumento)
+                    {
+                        <option value="@tipo.Id">@tipo.Nombre</option>
+                    }
+                </UiSelect>
+            </UiField>
+
+            <UiField Label="Detalle del documento" For="documento-nombre">
+                <UiInput Id="documento-nombre"
+                         @bind-Value="Documentos.Nombre"
+                         Placeholder="Ej. Recibo de pago, notificación"
+                         Autocomplete="off" />
+            </UiField>
+
+            <UiField Label="Archivo PDF" For="documento-archivo">
+                <UiFileDrop @key="Documentos"
+                            Id="documento-archivo"
+                            FileName="@archivoSeleccionado"
+                            Accept=".pdf"
+                            Help="Solo archivos PDF, máximo 4 MB."
+                            OnChange="ArchivoSeleccionado"
+                            Error="@errors.FirstOrDefault()" />
+            </UiField>
+        </div>
+    </ChildContent>
+    <Footer>
+        <UiButton Variant="secondary" OnClick="CerrarModalSubir">Cancelar</UiButton>
+        <UiButton Variant="primary"
+                  OnClick="SubirDocumento"
+                  Loading="@subiendo"
+                  Disabled="@(subiendo || string.IsNullOrWhiteSpace(Documentos.Nombre) || string.IsNullOrWhiteSpace(archivoSeleccionado) || loadedFiles.Count != 1)">
+            <UiIcon Name="upload" />
+            Subir PDF
+        </UiButton>
+    </Footer>
 </UiDialog>
 
 <UiToast Visible="@(!string.IsNullOrWhiteSpace(aviso))"

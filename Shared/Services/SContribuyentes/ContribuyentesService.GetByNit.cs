@@ -15,14 +15,22 @@ public partial class ContribuyentesService
 
         return await ResultExecution.ExecuteAsync(async () =>
         {
-            var termino = nit.Trim();
+            // Se descarta el dígito de verificación escrito con guion (860016610-3 -> 860016610)
+            var termino = nit.Split('-')[0].Trim();
+
+            if (termino.Length == 0)
+            {
+                return new List<ContribuyenteDto>();
+            }
 
             return await tenantDbContext.Contribuyentes
                 .AsNoTracking()
                 .Where(contribuyente =>
                     contribuyente.IsActive
-                    && contribuyente.Propietario.Documento.Trim() == termino)
-                .OrderBy(contribuyente => contribuyente.Id)
+                    && contribuyente.Propietario.Documento.StartsWith(termino))
+                .OrderBy(contribuyente => contribuyente.Propietario.Documento)
+                .ThenBy(contribuyente => contribuyente.Id)
+                .Take(20)
                 .Select(contribuyente => new ContribuyenteDto(
                     contribuyente.Id,
                     contribuyente.NombreComercial,
@@ -35,5 +43,17 @@ public partial class ContribuyentesService
                     contribuyente.Propietario.Documento))
                 .ToListAsync();
         }, "No fue posible consultar los contribuyentes.");
+    }
+
+    /// <summary>
+    /// Deja solo los dígitos del documento y elimina ceros a la izquierda, igual que
+    /// la normalización usada al importar. También descarta un dígito de verificación
+    /// escrito después de un guion.
+    /// </summary>
+    private static string NormalizarTerminoBusqueda(string? nit)
+    {
+        var baseDocumento = (nit ?? string.Empty).Split('-')[0];
+        var digitos = new string(baseDocumento.Where(char.IsDigit).ToArray());
+        return digitos.TrimStart('0');
     }
 }
