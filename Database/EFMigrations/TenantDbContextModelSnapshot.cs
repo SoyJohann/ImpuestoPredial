@@ -90,7 +90,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Parametros");
+                    b.ToTable("Parametros", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Contribuyente", b =>
@@ -105,6 +105,14 @@ namespace Coactivos_Predial.Database.EFMigrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<string>("CodigoAgrupacion")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("CodigoTercero")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -115,14 +123,31 @@ namespace Coactivos_Predial.Database.EFMigrations
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
+                    b.Property<string>("Departamento")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("DigitoLegacy")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
                     b.Property<string>("Direccion")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool?>("EsConsorcio")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("EsPatrimonioAutonomo")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("FechaInicioActividad")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("FechaInscripcion")
                         .HasColumnType("date");
 
                     b.Property<bool>("IsActive")
@@ -134,12 +159,28 @@ namespace Coactivos_Predial.Database.EFMigrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<string>("Municipio")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("NombreComercial")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
                     b.Property<int>("PropietarioId")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("Regimen")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Rit")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("TipoActividad")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -153,7 +194,12 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasIndex("PropietarioId");
 
-                    b.ToTable("Contribuyentes");
+                    b.HasIndex("Rit");
+
+                    b.HasIndex("CodigoAgrupacion", "CodigoTercero")
+                        .IsUnique();
+
+                    b.ToTable("Contribuyentes", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.DocumentoTipoHistorial", b =>
@@ -181,7 +227,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DocumentoTipoHistorial");
+                    b.ToTable("DocumentoTipoHistorial", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Documentos", b =>
@@ -288,7 +334,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasIndex("Modulo", "TipoDocumentoId", "IsActive");
 
-                    b.ToTable("Documentos");
+                    b.ToTable("Documentos", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.EventoAuditoria", b =>
@@ -344,7 +390,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasIndex("Entidad", "EntidadId");
 
-                    b.ToTable("EventosAuditoria");
+                    b.ToTable("EventosAuditoria", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Importados", b =>
@@ -402,7 +448,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Importados");
+                    b.ToTable("Importados", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Predio", b =>
@@ -465,7 +511,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasIndex("PropietarioId");
 
-                    b.ToTable("Predio");
+                    b.ToTable("Predio", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.PrediosProp", b =>
@@ -488,7 +534,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasIndex("PropietarioId");
 
-                    b.ToTable("PrediosProp");
+                    b.ToTable("PrediosProp", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Procesos", b =>
@@ -592,7 +638,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Procesos");
+                    b.ToTable("Procesos", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Propietarios", b =>
@@ -628,12 +674,15 @@ namespace Coactivos_Predial.Database.EFMigrations
                     b.Property<int>("TipoId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("TipoPersona")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TipoId", "Documento")
                         .IsUnique();
 
-                    b.ToTable("Propietarios");
+                    b.ToTable("Propietarios", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.TipoDocumento", b =>
@@ -689,7 +738,7 @@ namespace Coactivos_Predial.Database.EFMigrations
                     b.HasIndex("Modulo", "Nombre")
                         .IsUnique();
 
-                    b.ToTable("TiposDocumento");
+                    b.ToTable("TiposDocumento", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.TiposIdentificacion", b =>
@@ -706,7 +755,7 @@ namespace Coactivos_Predial.Database.EFMigrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("TiposIdentificacion");
+                    b.ToTable("TiposIdentificacion", (string)null);
                 });
 
             modelBuilder.Entity("Coactivos_Predial.Shared.Models.Contribuyente", b =>

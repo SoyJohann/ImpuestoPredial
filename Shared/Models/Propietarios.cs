@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
-namespace Coactivos_Predial.Shared.Models;
+using Coactivos_Predial.Shared.Models;
 
 public class Propietarios
 {
@@ -16,6 +15,9 @@ public class Propietarios
 
     [StringLength(120)]
     public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Naturaleza de la persona (natural o jurídica). Viene de la columna Persona del reporte ICA.</summary>
+    public TipoPersona? TipoPersona { get; set; }
 
     public string? EstadoCivil { get; set; }
     public string? Telefono { get; set; }

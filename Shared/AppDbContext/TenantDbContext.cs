@@ -108,9 +108,32 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbCont
             .HasForeignKey(c => c.PropietarioId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<Propietarios>()
+            .Property(propietario => propietario.TipoPersona)
+            .HasConversion<int>();
+
         modelBuilder.Entity<Contribuyente>()
             .Property(c => c.Estado)
             .HasConversion<int>();
+
+        modelBuilder.Entity<Contribuyente>()
+            .Property(c => c.Regimen)
+            .HasConversion<int>();
+
+        modelBuilder.Entity<Contribuyente>()
+            .Property(c => c.TipoActividad)
+            .HasConversion<int>()
+            .HasDefaultValue(TipoActividad.Ninguna);
+
+        modelBuilder.Entity<Contribuyente>()
+            .HasIndex(c => new { c.CodigoAgrupacion, c.CodigoTercero })
+            .IsUnique();
+
+        modelBuilder.Entity<Contribuyente>()
+            .HasIndex(c => c.PropietarioId);
+
+        modelBuilder.Entity<Contribuyente>()
+            .HasIndex(c => c.Rit);
 
         modelBuilder.Entity<Documentos>()
             .HasIndex(d => new { d.Modulo, d.IsActive });
