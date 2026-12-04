@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Coactivos_Predial.Auth;
 using Coactivos_Predial;
 using Coactivos_Predial.Shared.AppDbContext;
@@ -32,6 +33,12 @@ using Radzen;
 using ArchivoService = Coactivos_Predial.Shared.Services.SArchivo.ArchivoService;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// En Linux el contenedor no hereda una cultura regional: sin esto ToString("C")
+// devuelve el signo genérico "¤" en lugar de "$". Fijamos es-CO explícitamente.
+var culturaColombia = CultureInfo.GetCultureInfo("es-CO");
+CultureInfo.DefaultThreadCurrentCulture = culturaColombia;
+CultureInfo.DefaultThreadCurrentUICulture = culturaColombia;
 
 if (args.Contains("--migrate-legacy-data", StringComparer.Ordinal))
 {

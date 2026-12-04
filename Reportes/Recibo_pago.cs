@@ -16,7 +16,7 @@ namespace Coactivos_Predial.Reportes
     public class Recibo_pago
     {
         
-        public async Task MdtoPdf(List<CoactivoDto> mdtos)
+        public async Task<string> MdtoPdf(List<CoactivoDto> mdtos, string destinoDirectorio)
         {
             try
             {
@@ -80,12 +80,15 @@ namespace Coactivos_Predial.Reportes
                     gfx.DrawImage(firma, 83, 670, 260, 80);
                     gfx.DrawImage(image3, 40, 775, 520, 54);
                 }
-                const string filename = "e:\\prueba_predial\\Mdtos.pdf";
+                Directory.CreateDirectory(destinoDirectorio);
+                var filename = Path.Combine(destinoDirectorio, "Mdtos.pdf");
                 doc.Save(filename);
+                return filename;
             }
             catch (Exception ex)
             {
                 Console.WriteLine(ex.Message);
+                return string.Empty;
             }
         }
         

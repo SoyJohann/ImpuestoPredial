@@ -4,11 +4,14 @@
 @using Coactivos_Predial.Shared.Models
 @using Coactivos_Predial.Shared.Services.SCoactivos;
 @using Coactivos_Predial.Shared.Services.SCoactivos.Responses;
+@using Coactivos_Predial.Shared.Services.SDatabase;
+@using Coactivos_Predial.Shared.Services.Document.Enums;
 @inject NavigationManager NavigationManager;
 @inject BusquedaService busquedaService;
 @inject IJSRuntime JSRuntime
 @inject ICoactivosService coactivoServices;
 @inject HttpClient _httpClient
+@inject IConnectionService ConnectionService
 @rendermode InteractiveServer
 
 <div class="content-wrapper">
@@ -428,7 +431,8 @@
 
 	private async Task GenerarPdf()
 	{
-		await recibo_Pago.MdtoPdf(Itemlist);
+		var destino = ConnectionService.GetStorageStringForTipo(Modulo.Predial);
+		await recibo_Pago.MdtoPdf(Itemlist, destino);
 		await Muestra_Pdf("Mdtos.pdf");
 	}
 
