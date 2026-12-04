@@ -31,7 +31,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbCont
         modelBuilder.Entity<PrediosProp>()
             .HasOne(relacion => relacion.Predio)
             .WithMany(predio => predio.Copropietarios)
-            .HasForeignKey(relacion => relacion.MaestroId)
+            .HasForeignKey(relacion => relacion.PredioId)
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<PrediosProp>()

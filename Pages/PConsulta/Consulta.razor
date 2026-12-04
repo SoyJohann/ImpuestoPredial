@@ -6,6 +6,7 @@
 @using Coactivos_Predial.Shared.Services.Document
 @using Coactivos_Predial.Shared.Services.Document.Enums
 @using Coactivos_Predial.Shared.Services.Document.Interfaces
+@using Coactivos_Predial.Shared.Services.PropietarioService.Interfaces
 @using Coactivos_Predial.Shared.Services.SPredios
 @using Coactivos_Predial.Shared.Services.SDocumentos
 
@@ -17,7 +18,7 @@
 @inject ITenantProvider Tenant
 @inject IPrediosService PrediosService
 @inject Coactivos_Predial.Shared.Services.SDocumentos.SDocumentosService SDocumentosService
-@inject IpropietariosService propietariosService
+@inject IPropietarioManager propietariosService
 
 <PageTitle>Consulta de predio</PageTitle>
 

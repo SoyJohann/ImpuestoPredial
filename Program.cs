@@ -8,6 +8,8 @@ using Coactivos_Predial.Shared.Services.Document.Endpoints;
 using Coactivos_Predial.Shared.Services.Document.Interfaces;
 using Coactivos_Predial.Shared.Services.FileHandler;
 using Coactivos_Predial.Shared.Services.FontResolver;
+using Coactivos_Predial.Shared.Services.PropietarioService;
+using Coactivos_Predial.Shared.Services.PropietarioService.Interfaces;
 using Coactivos_Predial.Shared.Services.SCoactivos;
 using Coactivos_Predial.Shared.Services.SContribuyentes;
 using Coactivos_Predial.Shared.Services.SAuditoria;
@@ -96,7 +98,7 @@ builder.Services.AddScoped<Coactivos_Predial.Shared.Services.SDocumentos.SDocume
 builder.Services.AddScoped<IParametroService, ParametroService>();
 builder.Services.AddScoped<IimportadosService, ImportadosService>();
 builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IpropietariosService, PropietariosService>();
+builder.Services.AddScoped<IPropietarioManager, PropietariosManager>();
 builder.Services.AddScoped<ILoginService, LoginService>();
 builder.Services.AddScoped<IEstadisticasService, EstadisticasService>();
 builder.Services.AddScoped<TokenProvider>();

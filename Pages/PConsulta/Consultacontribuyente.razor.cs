@@ -556,13 +556,105 @@ public partial class Consultacontribuyente
     {
         EstadoContribuyente.Activo => "Activo",
         EstadoContribuyente.Cerrado => "Cerrado",
+        EstadoContribuyente.Inactivo => "Inactivo",
         _ => "—"
     };
 
     private static string EstadoVariant(EstadoContribuyente estado) => estado switch
     {
         EstadoContribuyente.Activo => "ok",
-        EstadoContribuyente.Cerrado => "neutral",
         _ => "neutral"
     };
+
+    private static string EstadoClass(EstadoContribuyente estado) => estado switch
+    {
+        EstadoContribuyente.Cerrado => "estado-cerrado",
+        EstadoContribuyente.Inactivo => "estado-inactivo",
+        _ => string.Empty
+    };
+
+    private static string RegimenTexto(RegimenContribuyente? regimen) => regimen switch
+    {
+        RegimenContribuyente.NoResponsableIva => "No responsable de IVA",
+        RegimenContribuyente.ResponsableIva => "Responsable de IVA",
+        RegimenContribuyente.GranContribuyente => "Gran contribuyente",
+        RegimenContribuyente.SimpleTributacion => "Régimen simple de tributación",
+        _ => "—"
+    };
+
+    private static string TipoActividadTexto(TipoActividad actividad)
+    {
+        if (actividad == TipoActividad.Ninguna)
+        {
+            return "Sin actividad declarada";
+        }
+
+        var nombres = new List<string>();
+        if (actividad.HasFlag(TipoActividad.Industrial))
+        {
+            nombres.Add("Industrial");
+        }
+
+        if (actividad.HasFlag(TipoActividad.Comercial))
+        {
+            nombres.Add("Comercial");
+        }
+
+        if (actividad.HasFlag(TipoActividad.Servicios))
+        {
+            nombres.Add("Servicios");
+        }
+
+        return nombres.Count == 0 ? "Sin actividad declarada" : string.Join(", ", nombres);
+    }
+
+    private static string DomicilioTexto(ContribuyenteDto contribuyente)
+    {
+        var direccion = contribuyente.Direccion?.Trim();
+        var ubicacion = string.Join(", ", new[] { contribuyente.Municipio?.Trim(), contribuyente.Departamento?.Trim() }
+            .Where(valor => !string.IsNullOrWhiteSpace(valor)));
+
+        if (!string.IsNullOrWhiteSpace(direccion) && ubicacion.Length > 0)
+        {
+            return $"{direccion} · {ubicacion}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(direccion))
+        {
+            return direccion;
+        }
+
+        return ubicacion.Length > 0 ? ubicacion : "—";
+    }
+
+    private static string TipoPersonaTexto(TipoPersona? tipoPersona) => tipoPersona switch
+    {
+        TipoPersona.Natural => "Natural",
+        TipoPersona.Juridica => "Jurídica",
+        _ => string.Empty
+    };
+
+    private static string DocumentoPropietarioTexto(ContribuyenteDto contribuyente)
+    {
+        var numero = contribuyente.PropietarioDocumento?.Trim();
+        if (string.IsNullOrWhiteSpace(numero))
+        {
+            return string.Empty;
+        }
+
+        var tipo = contribuyente.PropietarioTipoDocumento?.Trim();
+        return string.IsNullOrWhiteSpace(tipo) ? numero : $"{tipo} {numero}";
+    }
+
+    private static bool EsCorreoValido(string? correo) =>
+        !string.IsNullOrWhiteSpace(correo)
+        && System.Net.Mail.MailAddress.TryCreate(correo.Trim(), out _);
+
+    private static bool TieneDatosPropietario(ContribuyenteDto contribuyente) =>
+        !string.IsNullOrWhiteSpace(contribuyente.PropietarioNombre)
+        || !string.IsNullOrWhiteSpace(contribuyente.PropietarioDocumento)
+        || !string.IsNullOrWhiteSpace(contribuyente.PropietarioTipoDocumento)
+        || contribuyente.PropietarioTipoPersona is not null
+        || !string.IsNullOrWhiteSpace(contribuyente.PropietarioTelefono)
+        || !string.IsNullOrWhiteSpace(contribuyente.PropietarioCorreo);
 }

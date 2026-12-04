@@ -8,7 +8,7 @@ public class PrediosProp
     [Key]
     public int Id { get; set; }
 
-    public int MaestroId { get; set; }
+    public int PredioId { get; set; }
     public Predio Predio { get; set; } = null!;
 
     public int PropietarioId { get; set; }

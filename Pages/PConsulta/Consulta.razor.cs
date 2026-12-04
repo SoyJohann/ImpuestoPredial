@@ -713,7 +713,7 @@ public partial class Consulta
     {
         try
         {
-            var respuesta = await propietariosService.PropietariosBypredial(codigo);
+            var respuesta = await propietariosService.GetByCodigoPredial(codigo);
             PropietarioDto = respuesta.Value ?? new List<PropietarioDto>();
             if (respuesta.IsFailure)
             {

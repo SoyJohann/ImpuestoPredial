@@ -1,10 +1,11 @@
 ﻿@page "/Infractores"
 
+@using Coactivos_Predial.Shared.Services.PropietarioService.Interfaces
 @using Coactivos_Predial.Shared.Services.SPropietarios;
 @using Coactivos_Predial.Shared.Services.SPropietarios.Responses;
 
 @rendermode InteractiveServer
-@inject IpropietariosService InfractoresService;
+@inject IPropietarioManager InfractoresService;
 
 <PageTitle>Propietarios</PageTitle>
 
@@ -266,7 +267,7 @@
         errorCarga = null;
         try
         {
-            var respuesta = await InfractoresService.GetInfractoresByCedula(buscarnit.Trim());
+            var respuesta = await InfractoresService.GetByDocumento(buscarnit.Trim());
             if (respuesta.IsFailure)
             {
                 infractores.Clear();
@@ -340,7 +341,7 @@
         try
         {
             var resultado = esModoEditar
-                ? await InfractoresService.EditInfractores(infractoresobj)
+                ? await InfractoresService.Update(infractoresobj)
                 : await InfractoresService.Add(infractoresobj);
 
             if (resultado.IsFailure)

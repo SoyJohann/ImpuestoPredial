@@ -19,7 +19,6 @@ public partial class PropietariosManager
                 Correo = propietario.Correo,
                 Fallecido = propietario.Fallecido
             };
-
             context.Propietarios.Add(entity);
             await context.SaveChangesAsync();
         }, "No fue posible guardar el propietario.");

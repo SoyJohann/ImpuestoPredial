@@ -6,7 +6,7 @@ namespace Coactivos_Predial.Shared.Services.PropietarioService;
 
 public partial class PropietariosManager
 {
-    public Task<Result<List<PropietarioDto>>> GetPropietarioByDocumento(string documento) =>
+    public Task<Result<List<PropietarioDto>>> GetByDocumento(string documento) =>
         ResultExecution.ExecuteAsync(async () =>
         {
             if (string.IsNullOrWhiteSpace(documento))

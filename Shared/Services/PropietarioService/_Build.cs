@@ -1,5 +1,5 @@
 using Coactivos_Predial.Shared.AppDbContext;
-using Coactivos_Predial.Shared.Services.SPropietarios.Interfaces;
+using Coactivos_Predial.Shared.Services.PropietarioService.Interfaces;
 
 namespace Coactivos_Predial.Shared.Services.PropietarioService;
 

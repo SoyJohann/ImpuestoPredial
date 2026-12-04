@@ -1,0 +1,16 @@
+::deep .estado-cerrado {
+    border-color: color-mix(in oklab, var(--color-warn-600) 20%, transparent);
+    background-color: color-mix(in oklab, var(--color-warn-600) 10%, transparent);
+    color: var(--color-warn-600);
+}
+
+::deep .estado-inactivo {
+    border-color: color-mix(in oklab, var(--color-ink-500) 30%, transparent);
+    background-color: color-mix(in oklab, var(--color-ink-500) 10%, transparent);
+    color: var(--color-ink-700);
+}
+
+.dato-valor {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

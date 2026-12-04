@@ -40,7 +40,22 @@ public partial class ContribuyentesService
                     contribuyente.FechaInicioActividad,
                     contribuyente.Estado,
                     contribuyente.Propietario.Nombre,
-                    contribuyente.Propietario.Documento))
+                    contribuyente.Propietario.Documento,
+                    contribuyente.CodigoAgrupacion,
+                    contribuyente.CodigoTercero,
+                    contribuyente.DigitoLegacy,
+                    contribuyente.Rit,
+                    contribuyente.Regimen,
+                    contribuyente.TipoActividad,
+                    contribuyente.Departamento,
+                    contribuyente.Municipio,
+                    contribuyente.FechaInscripcion,
+                    contribuyente.EsConsorcio,
+                    contribuyente.EsPatrimonioAutonomo,
+                    contribuyente.Propietario.Telefono,
+                    contribuyente.Propietario.Correo,
+                    contribuyente.Propietario.TipoPersona,
+                    contribuyente.Propietario.TipoIdentificacion.Nombre))
                 .ToListAsync();
         }, "No fue posible consultar los contribuyentes.");
     }

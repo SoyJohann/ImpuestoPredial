@@ -122,45 +122,130 @@ else if (busquedaRealizada && Contribuyentes.Count > 0)
                     <UiPanel Title="Contribuyente" Subtitle="@contribuyente.NombreComercial">
                         <dl class="divide-y divide-line">
                             <div class="flex h-7 items-center justify-between gap-4">
-                                <dt class="shrink-0 text-xs font-medium text-ink-500">Nombre comercial</dt>
-                                <dd class="truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.NombreComercial) ? "—" : contribuyente.NombreComercial)</dd>
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">Contribuyente</dt>
+                                <dd class="dato-valor truncate text-right text-sm text-ink-900" title="@contribuyente.NombreComercial">@(string.IsNullOrWhiteSpace(contribuyente.NombreComercial) ? "—" : contribuyente.NombreComercial)</dd>
                             </div>
                             <div class="flex h-7 items-center justify-between gap-4">
-                                <dt class="shrink-0 text-xs font-medium text-ink-500">Matrícula mercantil</dt>
-                                <dd class="font-numeric truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.MatriculaMercantil) ? "—" : contribuyente.MatriculaMercantil)</dd>
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">RIT</dt>
+                                <dd class="font-numeric truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.Rit) ? "—" : contribuyente.Rit)</dd>
                             </div>
                             <div class="flex h-7 items-center justify-between gap-4">
-                                <dt class="shrink-0 text-xs font-medium text-ink-500">Actividad (CIIU)</dt>
-                                <dd class="font-numeric truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.ActividadEconomica) ? "—" : contribuyente.ActividadEconomica)</dd>
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">Código de tercero</dt>
+                                <dd class="font-numeric truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.CodigoTercero) ? "—" : contribuyente.CodigoTercero)</dd>
                             </div>
-                            <div class="flex h-7 items-center justify-between gap-4">
-                                <dt class="shrink-0 text-xs font-medium text-ink-500">Dirección</dt>
-                                <dd class="truncate text-right text-sm text-ink-900" title="@contribuyente.Direccion">@(string.IsNullOrWhiteSpace(contribuyente.Direccion) ? "—" : contribuyente.Direccion)</dd>
+                            <div class="flex items-center justify-between gap-4 py-1.5">
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">Régimen</dt>
+                                <dd class="dato-valor text-right text-sm text-ink-900">@RegimenTexto(contribuyente.Regimen)</dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-4 py-1.5">
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">Tipo de actividad</dt>
+                                <dd class="dato-valor text-right text-sm text-ink-900">@TipoActividadTexto(contribuyente.TipoActividad)</dd>
+                            </div>
+                            <div class="flex items-start justify-between gap-4 py-1.5">
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">Domicilio</dt>
+                                <dd class="dato-valor text-right text-sm text-ink-900" title="@DomicilioTexto(contribuyente)">@DomicilioTexto(contribuyente)</dd>
                             </div>
                             <div class="flex h-7 items-center justify-between gap-4">
                                 <dt class="shrink-0 text-xs font-medium text-ink-500">Inicio de actividad</dt>
                                 <dd class="font-numeric truncate text-right text-sm text-ink-900">@FechaTexto(contribuyente.FechaInicioActividad)</dd>
                             </div>
                             <div class="flex h-7 items-center justify-between gap-4">
+                                <dt class="shrink-0 text-xs font-medium text-ink-500">Fecha de inscripción</dt>
+                                <dd class="font-numeric truncate text-right text-sm text-ink-900">@FechaTexto(contribuyente.FechaInscripcion)</dd>
+                            </div>
+                            <div class="flex h-7 items-center justify-between gap-4">
                                 <dt class="shrink-0 text-xs font-medium text-ink-500">Estado</dt>
                                 <dd class="text-right">
-                                    <UiBadge Variant="@EstadoVariant(contribuyente.Estado)">@EstadoTexto(contribuyente.Estado)</UiBadge>
+                                    <UiBadge Variant="@EstadoVariant(contribuyente.Estado)" Class="@EstadoClass(contribuyente.Estado)">@EstadoTexto(contribuyente.Estado)</UiBadge>
                                 </dd>
                             </div>
+                            @if (contribuyente.EsConsorcio == true || contribuyente.EsPatrimonioAutonomo == true)
+                            {
+                                <div class="flex items-start justify-between gap-4 py-1.5">
+                                    <dt class="shrink-0 text-xs font-medium text-ink-500">Condición</dt>
+                                    <dd class="flex flex-wrap justify-end gap-1.5">
+                                        @if (contribuyente.EsConsorcio == true)
+                                        {
+                                            <UiBadge Variant="accent">Consorcio / unión temporal</UiBadge>
+                                        }
+                                        @if (contribuyente.EsPatrimonioAutonomo == true)
+                                        {
+                                            <UiBadge Variant="neutral">Patrimonio autónomo</UiBadge>
+                                        }
+                                    </dd>
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(contribuyente.MatriculaMercantil))
+                            {
+                                <div class="flex h-7 items-center justify-between gap-4">
+                                    <dt class="shrink-0 text-xs font-medium text-ink-500">Matrícula mercantil</dt>
+                                    <dd class="font-numeric truncate text-right text-sm text-ink-900">@contribuyente.MatriculaMercantil</dd>
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(contribuyente.ActividadEconomica))
+                            {
+                                <div class="flex h-7 items-center justify-between gap-4">
+                                    <dt class="shrink-0 text-xs font-medium text-ink-500">Actividad (CIIU)</dt>
+                                    <dd class="font-numeric truncate text-right text-sm text-ink-900">@contribuyente.ActividadEconomica</dd>
+                                </div>
+                            }
                         </dl>
                     </UiPanel>
 
                     <UiPanel Title="Propietario">
-                        <dl class="divide-y divide-line">
-                            <div class="flex h-7 items-center justify-between gap-4">
-                                <dt class="shrink-0 text-xs font-medium text-ink-500">Nombre</dt>
-                                <dd class="truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.PropietarioNombre) ? "Sin dato" : contribuyente.PropietarioNombre)</dd>
-                            </div>
-                            <div class="flex h-7 items-center justify-between gap-4">
-                                <dt class="shrink-0 text-xs font-medium text-ink-500">NIT</dt>
-                                <dd class="font-numeric truncate text-right text-sm text-ink-900">@(string.IsNullOrWhiteSpace(contribuyente.PropietarioDocumento) ? "—" : contribuyente.PropietarioDocumento)</dd>
-                            </div>
-                        </dl>
+                        @if (TieneDatosPropietario(contribuyente))
+                        {
+                            <dl class="divide-y divide-line">
+                                @if (!string.IsNullOrWhiteSpace(contribuyente.PropietarioNombre))
+                                {
+                                    <div class="flex items-center justify-between gap-4 py-1.5">
+                                        <dt class="shrink-0 text-xs font-medium text-ink-500">Nombre</dt>
+                                        <dd class="dato-valor text-right text-sm text-ink-900">@contribuyente.PropietarioNombre</dd>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(DocumentoPropietarioTexto(contribuyente)))
+                                {
+                                    <div class="flex h-7 items-center justify-between gap-4">
+                                        <dt class="shrink-0 text-xs font-medium text-ink-500">Documento</dt>
+                                        <dd class="font-numeric truncate text-right text-sm text-ink-900">@DocumentoPropietarioTexto(contribuyente)</dd>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(TipoPersonaTexto(contribuyente.PropietarioTipoPersona)))
+                                {
+                                    <div class="flex h-7 items-center justify-between gap-4">
+                                        <dt class="shrink-0 text-xs font-medium text-ink-500">Tipo de persona</dt>
+                                        <dd class="truncate text-right text-sm text-ink-900">@TipoPersonaTexto(contribuyente.PropietarioTipoPersona)</dd>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(contribuyente.PropietarioTelefono))
+                                {
+                                    <div class="flex h-7 items-center justify-between gap-4">
+                                        <dt class="shrink-0 text-xs font-medium text-ink-500">Teléfono</dt>
+                                        <dd class="font-numeric truncate text-right text-sm text-ink-900">@contribuyente.PropietarioTelefono</dd>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(contribuyente.PropietarioCorreo))
+                                {
+                                    <div class="flex items-center justify-between gap-4 py-1.5">
+                                        <dt class="shrink-0 text-xs font-medium text-ink-500">Correo</dt>
+                                        <dd class="dato-valor text-right text-sm">
+                                            @if (EsCorreoValido(contribuyente.PropietarioCorreo))
+                                            {
+                                                <a class="text-accent-700 hover:text-accent-800" href="mailto:@contribuyente.PropietarioCorreo.Trim()">@contribuyente.PropietarioCorreo</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-ink-900">@contribuyente.PropietarioCorreo</span>
+                                            }
+                                        </dd>
+                                    </div>
+                                }
+                            </dl>
+                        }
+                        else
+                        {
+                            <p class="text-sm text-ink-500">Sin datos del propietario.</p>
+                        }
                     </UiPanel>
                 </div>
 
