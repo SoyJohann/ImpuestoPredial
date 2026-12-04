@@ -1,9 +1,9 @@
 using Coactivos_Predial.Shared.Services.Common;
 using Coactivos_Predial.Shared.Services.SPropietarios.Responses;
 
-namespace Coactivos_Predial.Shared.Services.SPropietarios;
+namespace Coactivos_Predial.Shared.Services.SPropietarios.Interfaces;
 
-public interface IpropietariosService
+public interface IPropietarioManager
 {
     Task<Result> Add(PropietarioDto infractor);
 
